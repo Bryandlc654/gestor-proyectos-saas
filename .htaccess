@@ -2,9 +2,14 @@
 # Enlaces públicos por agencia: /mi-agencia -> agency.php?slug=mi-agencia
 <IfModule mod_mime.c>
     AddType application/manifest+json .webmanifest
+    AddType application/vnd.openxmlformats-officedocument.spreadsheetml.sheet .xlsx
 </IfModule>
 <IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # SEO: un solo dominio. www.verticeplatform.com -> verticeplatform.com (301)
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L,NE]
 
     # Pasar la cabecera Authorization a PHP en CGI/FastCGI
     RewriteCond %{HTTP:Authorization} .
@@ -28,6 +33,11 @@
     # Páginas de solución (funciones y sectores): /soluciones/crm-para-agencias -> solution.php?s=crm-para-agencias
     RewriteRule ^soluciones/?$ / [R=301,L]
     RewriteRule ^soluciones/([a-z0-9-]+)/?$ solution.php?s=$1 [L,QSA]
+
+    # Guías (blog): /guias -> índice, /guias/que-es-el-kardex -> guide.php?g=que-es-el-kardex
+    RewriteRule ^guias/?$ guide.php?g=index [L,QSA]
+    RewriteRule ^guias/index/?$ /guias [R=301,L]
+    RewriteRule ^guias/([a-z0-9-]+)/?$ guide.php?g=$1 [L,QSA]
 
     # API v1 (autenticada con Bearer token)
     RewriteRule ^api/v1/projects/?$ api/v1/projects.php [L,QSA]
@@ -88,3 +98,6 @@ RedirectMatch 404 /(vendor|node_modules|src|tests)(/|$)
 </FilesMatch>
 
 Options -Indexes
+
+# 404 reales con página propia (Apache: archivos inexistentes que no captura ninguna regla)
+ErrorDocument 404 /not-found.php

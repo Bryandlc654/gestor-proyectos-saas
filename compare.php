@@ -4,7 +4,9 @@ $slug = strtolower((string)($_GET['c'] ?? ''));
 $file = preg_match('/^[a-z0-9-]{2,30}$/', $slug) ? __DIR__ . '/front/dist/compare/' . $slug . '.html' : '';
 
 if ($file === '' || !is_file($file)) {
-    header('Location: /#comparar', true, 302);
+    // 404 real: una redirección sería un "soft 404" para Google.
+    require __DIR__ . '/not-found.php';
+    renderNotFound();
     exit;
 }
 

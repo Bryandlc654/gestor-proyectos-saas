@@ -2,12 +2,12 @@
 .vx-root {
   --vx-bg: #f6f8fc;
   --vx-ink: #041c3d;
-  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
   background: var(--vx-bg);
   color: #334155;
   overflow-x: clip;
 }
-.vx-display { font-family: 'Space Grotesk', 'Inter', sans-serif; letter-spacing: -0.035em; }
+.vx-display { font-family: 'Space Grotesk Variable', 'Space Grotesk', 'Inter Variable', sans-serif; letter-spacing: -0.035em; }
 .vx-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
 
 /* Retícula de puntos */

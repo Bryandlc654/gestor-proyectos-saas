@@ -11,7 +11,8 @@ const MENU: Record<Product, { label: string; href: string; strong?: boolean }[]>
     { label: 'Vértice ERP', href: '/#erp', strong: true },
     { label: 'Facturación SUNAT', href: '/soluciones/facturacion-electronica-sunat' },
     { label: 'Inventario', href: '/soluciones/software-de-inventario' },
-    { label: 'Preguntas', href: '/#faq' },
+    { label: 'Precios', href: '/precios' },
+    { label: 'Guías', href: '/guias' },
   ],
   agency: [
     { label: 'Vértice Agency', href: AGENCY_PAGE_PATH, strong: true },

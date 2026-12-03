@@ -30,6 +30,8 @@ export type SolutionPage = {
   stepsTitle: string;
   steps: { t: string; d: string }[];
   faqs: { q: string; a: string }[];
+  /** Contenido largo opcional (texto SEO real, se muestra antes de las FAQ). Cada sección: H2 + párrafos/lista. */
+  body?: { h2: string; paras?: string[]; list?: string[] }[];
   related: string[];
   compare: string[];
 };
@@ -367,4 +369,6 @@ export const SOLUTION_FEATURES = AGENCY_SOLUTIONS.filter((s) => s.kind === 'func
 export const SOLUTION_SECTORS = AGENCY_SOLUTIONS.filter((s) => s.kind === 'sector');
 /** Páginas de Vértice ERP. */
 export const SOLUTION_ERP = ERP_SOLUTIONS;
+export const SOLUTION_ERP_FEATURES = ERP_SOLUTIONS.filter((s) => s.kind === 'funcion');
+export const SOLUTION_ERP_SECTORS = ERP_SOLUTIONS.filter((s) => s.kind === 'sector');
 export const solutionHref = (slug: string) => `/soluciones/${slug}`;

@@ -1,5 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
+// Fuentes autoalojadas (antes Google Fonts): sin conexiones a terceros que bloqueen el render. font-display: swap.
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/space-grotesk/wght.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
 import './index.css';
 import { installChunkReloadHandler, isChunkLoadError, reloadForNewVersion } from './lib/chunkReload';
 

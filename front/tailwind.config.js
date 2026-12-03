@@ -17,7 +17,7 @@ export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
-      fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+      fontFamily: { sans: ['Inter Variable', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
       colors: { brand, navy, cyan },
       borderRadius: { xl: '0.625rem', '2xl': '0.75rem', '3xl': '1rem' },
       boxShadow: {

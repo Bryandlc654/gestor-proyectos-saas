@@ -3,8 +3,9 @@
 import type { ReactNode } from 'react';
 import { ArrowRight, ArrowUpRight, Check, ShieldCheck, X } from 'lucide-react';
 import { COMPETITORS } from './compare-data';
-import { AGENCY_SIGNUP_HREF, ERP_DEMO_EXTERNAL, ERP_DEMO_HREF } from './products';
-import { SOLUTIONS, solutionHref, solutionProduct, type SolutionPage as Solution } from './solution-data';
+import { AGENCY_SIGNUP_HREF, ERP_DEMO_EXTERNAL, ERP_DEMO_HREF, ERP_PRICE_LABEL, PRICING_PATH } from './products';
+import { ERP_COMPARISONS } from './erp-compare-data';
+import { SOLUTION_ERP_SECTORS, SOLUTIONS, solutionHref, solutionProduct, type SolutionPage as Solution } from './solution-data';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { AGENCY_PAGE_PATH } from './ui';
@@ -59,7 +60,7 @@ export function SolutionPage({ solution }: { solution: Solution }) {
               </a>
               <a href="#funciones" className="inline-flex items-center rounded-full border border-slate-300 bg-white/70 px-6 py-3.5 text-sm font-semibold text-navy-950 hover:border-navy-950">Ver funciones</a>
             </div>
-            <p className="vx-mono mt-6 text-[11px] text-slate-400">{erp ? 'Facturación electrónica SUNAT · 100% web · En español' : 'Gratis · Sin instalar nada · En español'}</p>
+            <p className="vx-mono mt-6 text-[11px] text-slate-400">{erp ? `${ERP_PRICE_LABEL} (IGV incluido) · 100% web · En español` : 'Gratis · Sin instalar nada · En español'}</p>
           </Section>
         </div>
 
@@ -118,6 +119,23 @@ export function SolutionPage({ solution }: { solution: Solution }) {
           </div>
         </Section>
 
+        {/* Contenido largo (SEO) */}
+        {s.body && s.body.length > 0 && (
+          <section className="mx-auto max-w-3xl px-4 pb-20 sm:px-6">
+            {s.body.map((b) => (
+              <div key={b.h2} className="mt-12 first:mt-0">
+                <h2 className="vx-display text-2xl font-bold text-navy-950 sm:text-3xl">{b.h2}</h2>
+                {b.paras?.map((p) => <p key={p} className="mt-4 leading-relaxed text-slate-600">{p}</p>)}
+                {b.list && (
+                  <ul className="mt-4 list-disc space-y-2 pl-5 leading-relaxed text-slate-600 marker:text-brand-500">
+                    {b.list.map((li) => <li key={li}>{li}</li>)}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
+
         {/* FAQ */}
         <section className="border-y border-slate-200 bg-white py-20">
           <div className="mx-auto max-w-3xl px-4 sm:px-6">
@@ -145,7 +163,7 @@ export function SolutionPage({ solution }: { solution: Solution }) {
                 {related.map((r) => (
                   <li key={r.slug}>
                     <a href={solutionHref(r.slug)} className="group flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3 text-sm font-semibold text-navy-950 ring-1 ring-slate-100 transition hover:bg-brand-50 hover:text-brand-700">
-                      {r.kind === 'sector' ? `Vértice Agency para ${r.name.toLowerCase()}` : r.name}
+                      {r.kind === 'sector' ? (solutionProduct(r) === 'erp' ? `Vértice ERP para ${r.name.toLowerCase()}` : `Vértice Agency para ${r.name.toLowerCase()}`) : r.name}
                       <ArrowUpRight className="h-4 w-4 transition group-hover:rotate-45" />
                     </a>
                   </li>
@@ -160,10 +178,13 @@ export function SolutionPage({ solution }: { solution: Solution }) {
             </div>
             {erp ? (
             <div className="rounded-3xl border border-brand-200 bg-gradient-to-br from-white to-brand-50 p-7 shadow-sm">
-              <h2 className="vx-display text-xl font-bold text-navy-950">¿Tu negocio trabaja por proyectos?</h2>
-              <p className="mt-3 text-sm leading-relaxed text-slate-500">Si eres una agencia, un estudio o una consultora, Vértice Agency es el ERP pensado para ti: proyectos, CRM, cotizaciones y rentabilidad.</p>
+              <h2 className="vx-display text-xl font-bold text-navy-950">Vértice ERP para tu rubro</h2>
               <ul className="mt-5 space-y-2">
-                {[{ href: AGENCY_PAGE_PATH, label: 'Conoce Vértice Agency' }, { href: solutionHref('crm-para-agencias'), label: 'CRM para agencias' }].map((l) => (
+                {[
+                  ...SOLUTION_ERP_SECTORS.filter((o) => o.slug !== s.slug).map((o) => ({ href: solutionHref(o.slug), label: `Vértice ERP para ${o.name.toLowerCase()}` })),
+                  ...ERP_COMPARISONS.slice(0, 1).map((c) => ({ href: `/comparar/${c.slug}`, label: c.linkLabel })),
+                  { href: PRICING_PATH, label: `Precios: ${ERP_PRICE_LABEL.toLowerCase()}` },
+                ].map((l) => (
                   <li key={l.href}>
                     <a href={l.href} className="group flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-navy-950 ring-1 ring-brand-100 transition hover:text-brand-700">
                       {l.label}

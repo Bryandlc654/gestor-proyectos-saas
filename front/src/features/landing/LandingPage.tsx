@@ -2,10 +2,10 @@
 import { useEffect, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, BarChart3, Boxes, CalendarClock, CheckCircle2, ClipboardList, FileDiff, FileSpreadsheet, FileText, HandCoins, MessageSquare, Package,
-  ReceiptText, ShieldCheck, ShoppingCart, Truck, UserCheck, Users, Wallet, } from 'lucide-react';
-import { ERP_GROUPS, ERP_MODULE_NAMES } from './products';
+  ReceiptText, ShieldCheck, ShoppingCart, Truck, UserCheck, Users, Wallet, Target, ClipboardCheck, FileSignature, FolderOpen, Navigation, } from 'lucide-react';
+import { ERP_GROUPS, ERP_INVOICING_PRICE, ERP_MODULE_NAMES, ERP_PRICE_ANSWER, ERP_PRICE_FROM, ERP_PRICE_LABEL, PRICING_PATH } from './products';
 import { ErpDemoLink, ExitIntent, StickyErpCta } from './LeadPrompts';
-import { SOLUTION_ERP, solutionHref } from './solution-data';
+import { SOLUTION_ERP_FEATURES, SOLUTION_ERP_SECTORS, solutionHref } from './solution-data';
 import { asset, AGENCY_PAGE_PATH, Eyebrow, FaqSection, ProductBadge, Reveal, trackSpot, useReveal } from './ui';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
@@ -25,56 +25,46 @@ function Hero() {
 
       <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-[1.08fr_1fr] lg:px-8">
         <div>
-          <Reveal>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <ProductBadge product="erp" />
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
-                <BadgeCheck className="h-3.5 w-3.5" /> Facturación electrónica SUNAT
-              </span>
-            </div>
-          </Reveal>
-          <Reveal delay={100}>
-            <h1 className="mt-7">
-              <span className="vx-mono block text-[11px] font-medium uppercase tracking-[0.22em] text-brand-600 sm:text-xs">Sistema ERP y facturación electrónica para empresas en Perú</span>
-              <span className="vx-display mt-4 block text-[2.6rem] font-bold leading-[1.02] text-navy-950 sm:text-6xl lg:text-[4.3rem]">
-                Factura, vende y controla tu stock <span className="vx-gradient-text">sin Excel.</span>
-              </span>
-            </h1>
-          </Reveal>
-          <Reveal delay={200}>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-500 sm:text-lg">
-              Vértice ERP une facturación electrónica SUNAT, inventario, kardex, compras y cobranzas. Cada venta descuenta stock y queda en cuentas por cobrar: <strong className="font-semibold text-navy-950">tus números siempre cuadran.</strong>
-            </p>
-          </Reveal>
-          <Reveal delay={300}>
-            <div className="mt-9 flex flex-wrap items-center gap-3">
-              <ErpDemoLink className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-navy-950 px-7 py-3.5 text-sm font-semibold text-white shadow-[0_14px_30px_-10px_rgb(7_42_91/.6)] transition hover:bg-navy-900 hover:shadow-[0_18px_40px_-10px_rgb(21_115_255/.6)]">
-                Solicitar demo gratis
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-cyan-400 text-white transition group-hover:rotate-[-45deg]"><ArrowRight className="h-3.5 w-3.5" /></span>
-              </ErpDemoLink>
-              <a href="#erp" className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white/70 px-6 py-3.5 text-sm font-semibold text-navy-950 transition hover:border-navy-950">
-                Ver cómo funciona
-              </a>
-            </div>
-            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
-              {['Sin compromiso', 'Configuramos tu facturación', 'Te ayudamos a cargar tus productos'].map((t) => (
-                <li key={t} className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />{t}</li>
-              ))}
-            </ul>
-          </Reveal>
-          <Reveal delay={400}>
-            <dl className="mt-10 grid max-w-md grid-cols-3 divide-x divide-slate-200 border-y border-slate-200 py-4">
-              {[['SUNAT', 'vía Nubefact'], [String(ERP_MODULE_NAMES.length), 'módulos'], ['100%', 'web y en español']].map(([v, l]) => (
-                <div key={l} className="px-4 first:pl-0">
-                  <dt className="vx-display text-2xl font-bold text-navy-950">{v}</dt>
-                  <dd className="vx-mono mt-0.5 text-[10px] uppercase tracking-widest text-slate-400">{l}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mt-6 text-xs text-slate-400">¿Ya tienes cuenta? <a href="/app/login" className="font-semibold text-navy-950 hover:text-brand-600">Inicia sesión</a></p>
-          </Reveal>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <ProductBadge product="erp" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
+              <BadgeCheck className="h-3.5 w-3.5" /> Facturación electrónica SUNAT
+            </span>
+          </div>
+          <h1 className="mt-7">
+            <span className="vx-mono block text-[11px] font-medium uppercase tracking-[0.22em] text-brand-600 sm:text-xs">Sistema ERP y facturación electrónica para empresas en Perú</span>
+            <span className="vx-display mt-4 block text-[2.6rem] font-bold leading-[1.02] text-navy-950 sm:text-6xl lg:text-[4.3rem]">
+              Factura, vende y controla tu stock <span className="vx-gradient-text">sin Excel.</span>
+            </span>
+          </h1>
+          <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-500 sm:text-lg">
+            Vértice ERP une facturación electrónica SUNAT, inventario, kardex, compras y cobranzas. Cada venta descuenta stock y queda en cuentas por cobrar: <strong className="font-semibold text-navy-950">tus números siempre cuadran.</strong>
+          </p>
+          <div className="mt-9 flex flex-wrap items-center gap-3">
+            <ErpDemoLink className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-navy-950 px-7 py-3.5 text-sm font-semibold text-white shadow-[0_14px_30px_-10px_rgb(7_42_91/.6)] transition hover:bg-navy-900 hover:shadow-[0_18px_40px_-10px_rgb(21_115_255/.6)]">
+              Solicitar demo gratis
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-cyan-400 text-white transition group-hover:rotate-[-45deg]"><ArrowRight className="h-3.5 w-3.5" /></span>
+            </ErpDemoLink>
+            <a href="#erp" className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white/70 px-6 py-3.5 text-sm font-semibold text-navy-950 transition hover:border-navy-950">
+              Ver cómo funciona
+            </a>
+          </div>
+          <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
+            {[ERP_PRICE_LABEL + ' (IGV incluido)', 'Configuramos tu facturación', 'Te ayudamos a cargar tus productos'].map((t) => (
+              <li key={t} className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />{t}</li>
+            ))}
+          </ul>
+          <dl className="mt-10 grid max-w-md grid-cols-3 divide-x divide-slate-200 border-y border-slate-200 py-4">
+            {[['SUNAT', 'vía Nubefact'], [String(ERP_MODULE_NAMES.length), 'módulos'], ['100%', 'web y en español']].map(([v, l]) => (
+              <div key={l} className="px-4 first:pl-0">
+                <dt className="vx-display text-2xl font-bold text-navy-950">{v}</dt>
+                <dd className="vx-mono mt-0.5 text-[10px] uppercase tracking-widest text-slate-400">{l}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-6 text-xs text-slate-400"><a href={PRICING_PATH} className="font-semibold text-navy-950 hover:text-brand-600">Ver precios</a> · ¿Ya tienes cuenta? <a href="/app/login" className="font-semibold text-navy-950 hover:text-brand-600">Inicia sesión</a></p>
         </div>
-        <Reveal delay={200} className="lg:pl-8"><InvoiceMock /></Reveal>
+        <div className="lg:pl-8"><InvoiceMock /></div>
       </div>
     </section>
   );
@@ -219,6 +209,11 @@ function ProductBand({ id, product, title, text }: { id: string; product: 'agenc
 /* ------------------------------------------------------------------ */
 const ERP_ICONS: Record<string, ReactNode> = {
   clientes: <Users className="h-4 w-4" />,
+  crm: <Target className="h-4 w-4" />,
+  guias: <Navigation className="h-4 w-4" />,
+  ordenes: <ClipboardCheck className="h-4 w-4" />,
+  contratos: <FileSignature className="h-4 w-4" />,
+  drive: <FolderOpen className="h-4 w-4" />,
   cotizaciones: <FileText className="h-4 w-4" />,
   facturacion: <ReceiptText className="h-4 w-4" />,
   notas: <FileDiff className="h-4 w-4" />,
@@ -398,16 +393,21 @@ function Erp() {
           ))}
         </div>
 
-        <Reveal className="mt-10">
-          <ul className="flex flex-wrap justify-center gap-2.5">
-            {SOLUTION_ERP.map((sol) => (
-              <li key={sol.slug}>
-                <a href={solutionHref(sol.slug)} className="group inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-navy-950 shadow-sm transition hover:border-brand-300 hover:text-brand-600">
-                  {sol.name} <ArrowUpRight className="h-3.5 w-3.5 transition group-hover:rotate-45" />
-                </a>
-              </li>
-            ))}
-          </ul>
+        <Reveal className="mt-10 space-y-4">
+          {[{ title: 'Funciones', items: SOLUTION_ERP_FEATURES }, { title: 'Por rubro', items: SOLUTION_ERP_SECTORS }].map((grp) => (
+            <div key={grp.title} className="flex flex-col items-center gap-2.5">
+              <p className="vx-mono text-[11px] uppercase tracking-[0.2em] text-slate-400">{grp.title}</p>
+              <ul className="flex flex-wrap justify-center gap-2.5">
+                {grp.items.map((sol) => (
+                  <li key={sol.slug}>
+                    <a href={solutionHref(sol.slug)} className="group inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-navy-950 shadow-sm transition hover:border-brand-300 hover:text-brand-600">
+                      {sol.name} <ArrowUpRight className="h-3.5 w-3.5 transition group-hover:rotate-45" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </Reveal>
 
       </div>
@@ -453,7 +453,9 @@ function ErpWhy() {
   const points = [
     { icon: <ReceiptText className="h-5 w-5" />, t: 'Facturación electrónica SUNAT', d: 'Facturas, boletas y notas de crédito o débito enviadas a SUNAT a través de Nubefact, con XML, CDR y PDF guardados en cada comprobante.' },
     { icon: <Boxes className="h-5 w-5" />, t: 'Inventario y kardex valorizado', d: 'Stock por producto actualizado con cada compra y cada venta, y un kardex con entradas, salidas y saldo valorizado.' },
-    { icon: <Wallet className="h-5 w-5" />, t: 'Cuentas por cobrar y por pagar', d: 'Saldos, vencimientos y abonos por cliente y por proveedor, para saber cuánto entra y cuánto sale.' },
+    { icon: <Wallet className="h-5 w-5" />, t: 'Ventas al crédito y cobranzas', d: 'Ventas en cuotas con saldos, vencimientos y abonos por cliente, y cuentas por pagar a proveedores.' },
+    { icon: <Navigation className="h-5 w-5" />, t: 'Guías de remisión electrónicas', d: 'Emite la guía de remisión remitente desde el sistema y traslada tu mercadería con el comprobante en regla.' },
+    { icon: <ClipboardCheck className="h-5 w-5" />, t: 'Compras con aprobación', d: 'Solicitud de compra, aprobación, cotizaciones de proveedores, orden de compra y recepción en almacén.' },
     { icon: <UserCheck className="h-5 w-5" />, t: 'Colaboradores y asistencias', d: 'Datos y accesos de tu equipo, con marcaciones de entrada y salida, tardanzas y faltas.' },
   ];
   return (
@@ -468,7 +470,7 @@ function ErpWhy() {
             Vértice ERP es un software de gestión empresarial en la nube que reúne ventas, facturación electrónica, inventario, compras, cobranzas y personal en un solo lugar. Lo usas desde el navegador, en español, y cada módulo comparte la misma información: lo que vendes se descuenta del stock, se factura ante SUNAT y queda en tus cuentas por cobrar.
           </p>
           <p className="mt-4 text-base leading-relaxed text-slate-500">
-            Está pensado para empresas que venden productos o servicios y hoy llevan su operación entre hojas de cálculo, un portal de facturación y cuadernos.
+            Está pensado para distribuidoras, ferreterías, comercializadoras y empresas de servicios que hoy llevan su operación entre hojas de cálculo, un portal de facturación y cuadernos. Los planes empiezan en S/ {ERP_PRICE_FROM} al mes y la facturación electrónica SUNAT viene integrada en el Plan Full, a S/ {ERP_INVOICING_PRICE} al mes (IGV incluido).
           </p>
         </Reveal>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -492,15 +494,17 @@ export const LANDING_TITLE = 'Sistema ERP con facturación electrónica SUNAT | 
 export const LANDING_DESCRIPTION = 'Vértice ERP: sistema ERP en la nube para pymes en Perú. Facturación electrónica SUNAT, inventario, kardex, compras y cobranzas. Pide tu demo gratis.';
 
 export const LANDING_FAQS: { q: string; a: string }[] = [
-  { q: '¿Qué es Vértice ERP?', a: 'Vértice ERP es un sistema ERP en la nube para empresas en Perú. Reúne clientes, productos, inventario, kardex, compras, proveedores, cuentas por cobrar y por pagar, colaboradores, asistencias y facturación electrónica ante SUNAT en una sola plataforma web en español.' },
-  { q: '¿Qué módulos incluye Vértice ERP?', a: 'Clientes, colaboradores, asistencias, productos, inventario, kardex, compras, proveedores, cuentas por pagar, cotizaciones, facturación electrónica, notas de crédito y débito, cuentas por cobrar y reportes.' },
-  { q: '¿Vértice ERP emite comprobantes electrónicos válidos ante SUNAT?', a: 'Sí. Vértice ERP emite facturas, boletas y notas de crédito y débito electrónicas que se envían a SUNAT a través de Nubefact, y conserva el XML, la constancia de recepción (CDR) y el PDF de cada comprobante.' },
-  { q: '¿Sirve como software de inventario?', a: 'Sí. Cada compra suma stock y cada venta lo descuenta automáticamente, y el kardex muestra las entradas, salidas y el saldo valorizado de cada producto.' },
+  { q: '¿Qué es Vértice ERP?', a: 'Vértice ERP es un sistema ERP en la nube para empresas en Perú. Reúne ventas, CRM, facturación electrónica SUNAT, guías de remisión, inventario, kardex, compras, proveedores, cuentas por cobrar y por pagar, colaboradores y asistencias en una sola plataforma web en español.' },
+  { q: '¿Cuánto cuesta Vértice ERP?', a: ERP_PRICE_ANSWER },
+  { q: '¿Qué módulos incluye Vértice ERP?', a: 'Clientes, CRM, cotizaciones, facturación electrónica, notas de crédito y débito, guías de remisión, cuentas por cobrar, productos, inventario, kardex, solicitudes y órdenes de compra, compras, proveedores, cuentas por pagar, colaboradores, asistencias, contratos laborales, Drive, reportes y auditoría.' },
+  { q: '¿Vértice ERP emite comprobantes electrónicos válidos ante SUNAT?', a: `Sí, en el Plan Full (S/ ${ERP_INVOICING_PRICE} al mes). Emite facturas, boletas, notas de crédito y débito y guías de remisión electrónicas (remitente) que se envían a SUNAT a través de Nubefact, y conserva el XML, la constancia de recepción (CDR) y el PDF de cada comprobante.` },
+  { q: '¿Completa los datos del cliente con el RUC o DNI?', a: 'Sí. Al escribir el RUC o el DNI, Vértice ERP consulta los datos y llena la ficha del cliente automáticamente.' },
+  { q: '¿Puedo vender al crédito y cobrar en cuotas?', a: 'Sí. Registras la venta al crédito con sus cuotas y Vértice ERP te muestra quién te debe, cuánto y qué está vencido.' },
+  { q: '¿Sirve como software de inventario?', a: 'Sí. Cada compra suma stock y cada venta lo descuenta automáticamente, y el kardex muestra entradas, salidas y saldo valorizado a costo promedio ponderado.' },
+  { q: '¿Lleva la contabilidad o calcula planillas?', a: 'No. Vértice ERP no reemplaza al sistema contable ni calcula planillas: le entrega a tu contador los registros de ventas y compras ordenados, y gestiona colaboradores y asistencias.' },
   { q: '¿Puedo pasar mis productos y clientes desde Excel?', a: 'Sí. Durante la puesta en marcha te ayudamos a cargar tus productos y clientes para que empieces a facturar con tu propia información.' },
-  { q: '¿Necesito instalar algo?', a: 'No. Vértice ERP es una plataforma web: entras desde el navegador, en cualquier computadora, sin instalar programas ni servidores.' },
-  { q: '¿Cómo empiezo con Vértice ERP?', a: 'Solicita una demo: revisamos los procesos de tu empresa, configuramos tu facturación electrónica y te ayudamos a cargar tus productos y clientes.' },
-  { q: '¿Cuánto cuesta Vértice ERP?', a: 'Depende del tamaño y las necesidades de tu empresa. Solicita una demo sin compromiso y te preparamos una propuesta a tu medida.' },
-  { q: '¿Cómo se protege la información de mi empresa?', a: 'Los datos están aislados por cuenta, el acceso se controla con roles y permisos por módulo, y puedes activar la verificación en dos pasos (2FA) o iniciar sesión con Google.' },
+  { q: '¿Necesito instalar algo?', a: 'No. Vértice ERP es una plataforma web: entras desde el navegador, en computadora, tablet o celular, sin instalar programas ni servidores.' },
+  { q: '¿Cómo se protege la información de mi empresa?', a: 'Cada empresa tiene su propia base de datos, el acceso se controla con roles y permisos por módulo, queda auditoría de quién hizo qué y puedes activar la verificación en dos pasos (2FA).' },
 ];
 
 /* Enlaces antiguos de la home (#agency, #red…) apuntaban a Vértice Agency, que ahora tiene su propia página. */
