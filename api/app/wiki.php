@@ -15,6 +15,13 @@ if ($role === Permissions::CLIENTE || !moduleAllowed('wiki')) {
 }
 
 $service = wikiService();
+// Menciones: se registran tras guardar; solo se avisa a quien puede ver la página.
+$syncMentions = static function (int $pageId) use ($service, $agencyId, $userId, $role): void {
+    $page = $service->page($agencyId, $pageId, $role);
+    $canSee = static fn(int $targetUserId, string $targetRole): bool => $targetRole !== Permissions::CLIENTE
+        && ($page['visibility'] === 'team' || WikiService::isManager($targetRole));
+    mentionService()->sync($agencyId, 'wiki', $pageId, $page['html'], $userId, $page['title'], '/app/wiki/' . $pageId, $canSee);
+};
 
 if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     if (isset($_GET['page_id'])) {
@@ -35,13 +42,16 @@ $pageId = (int)($_POST['page_id'] ?? 0);
 switch ($action) {
     case 'create':
         $id = $service->create($agencyId, $userId, $role, $_POST);
+        $syncMentions($id);
         activityRepository()->logByUser($userId, null, 'wiki.created', 'Creó la página de wiki "' . trim((string)$_POST['title']) . '"');
         appJson(['success' => true, 'id' => $id, 'message' => 'Página creada.']);
     case 'update':
         $revision = $service->update($agencyId, $pageId, $userId, $role, $_POST);
+        $syncMentions($pageId);
         appJson(['success' => true, 'revision' => $revision, 'message' => 'Cambios guardados.']);
     case 'delete':
         $service->delete($agencyId, $pageId, $userId, $role);
+        mentionService()->clearSource('wiki', $pageId);
         appJson(['success' => true, 'message' => 'Página eliminada.']);
     case 'pin':
         $service->setPinned($agencyId, $pageId, $role, filter_var($_POST['pinned'] ?? false, FILTER_VALIDATE_BOOLEAN));
@@ -51,11 +61,13 @@ switch ($action) {
         appJson(['success' => true]);
     case 'restore':
         $service->restore($agencyId, $pageId, (int)($_POST['revision_id'] ?? 0), $userId, $role);
+        $syncMentions($pageId);
         appJson(['success' => true, 'message' => 'Versión restaurada.']);
     case 'preview':
         appJson(['html' => $service->preview((string)($_POST['content'] ?? ''))]);
     case 'seed':
         $count = $service->seedTemplates($agencyId, $userId, $role);
+        // Las páginas de ejemplo no tienen menciones.
         appJson(['success' => true, 'message' => $count > 0 ? "Se crearon {$count} páginas de ejemplo." : 'La wiki ya tiene páginas.']);
 }
 

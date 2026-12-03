@@ -411,6 +411,21 @@ function wikiService(): \App\Service\WikiService {
     return $service ??= new \App\Service\WikiService(getDB());
 }
 
+function mentionService(): \App\Service\MentionService {
+    static $service = null;
+    return $service ??= new \App\Service\MentionService(getDB(), notificationService());
+}
+
+function projectDocService(): \App\Service\ProjectDocService {
+    static $service = null;
+    return $service ??= new \App\Service\ProjectDocService(getDB());
+}
+
+function docTemplateService(): \App\Service\DocTemplateService {
+    static $service = null;
+    return $service ??= new \App\Service\DocTemplateService(getDB());
+}
+
 function npsService(): \App\Service\NpsService {
     static $service = null;
     return $service ??= new \App\Service\NpsService(getDB(), mailer(), appUrl(), notificationService());

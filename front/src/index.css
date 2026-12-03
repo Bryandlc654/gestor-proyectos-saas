@@ -137,3 +137,24 @@
 .md-content pre { background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 12px 14px; overflow-x: auto; }
 .md-content pre code { background: transparent; padding: 0; color: inherit; }
 .md-content blockquote { border-left: 3px solid #cbd5e1; padding-left: 12px; color: #64748b; }
+
+/* Editor por bloques (Tiptap) y su vista de lectura */
+.rich-content table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 1em 0; }
+.rich-content th, .rich-content td { border: 1px solid #e2e8f0; padding: 6px 8px; vertical-align: top; }
+.rich-content th { background: #f8fafc; font-weight: 600; text-align: left; color: #0f172a; }
+.rich-content td > p, .rich-content th > p { margin: 0; }
+.rich-content mark { background: #fef08a; border-radius: 3px; padding: 0 2px; }
+.rich-content hr { border: 0; border-top: 1px solid #e2e8f0; margin: 1.5em 0; }
+.rich-content ul[data-type="taskList"] { list-style: none; padding-left: 0.2em; }
+.rich-content ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: .5em; }
+.rich-content ul[data-type="taskList"] li > label { flex: 0 0 auto; margin-top: .2em; user-select: none; }
+.rich-content ul[data-type="taskList"] li > div { flex: 1 1 auto; min-width: 0; }
+.rich-content ul[data-type="taskList"] li[data-checked="true"] > div { color: #94a3b8; text-decoration: line-through; }
+.rich-content ul[data-type="taskList"] input[type="checkbox"] { width: 14px; height: 14px; accent-color: #0E66FF; cursor: pointer; }
+.rich-view ul[data-type="taskList"] input[type="checkbox"] { pointer-events: none; }
+.rich-content .mention, .rich-content span[data-type="mention"] { background: #eef4ff; color: #0E66FF; border-radius: 6px; padding: 0 4px; font-weight: 500; white-space: nowrap; }
+.rich-view span[data-type="mention"] { cursor: pointer; }
+.rich-view span[data-type="mention"]:hover { background: #dbe7ff; }
+.rich-content p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #94a3b8; float: left; height: 0; pointer-events: none; }
+.rich-content .selectedCell { background: #eef4ff; }
+.rich-content .ProseMirror-selectednode { outline: 2px solid #93b4ff; border-radius: 4px; }

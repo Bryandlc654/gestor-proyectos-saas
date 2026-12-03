@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use App\Support\ApiException;
+use App\Support\HtmlSanitizer;
 use App\Support\Markdown;
 use DomainException;
 use PDO;
@@ -61,8 +62,8 @@ final class WikiService
         }
         $like = '%' . addcslashes($term, '%_\\') . '%';
         $stmt = $this->db->prepare('
-            SELECT id, title, content FROM wiki_pages
-            WHERE agency_id = ? AND (title LIKE ? OR content LIKE ?)' . (self::isManager($role) ? '' : " AND visibility = 'team'") . '
+            SELECT id, title, COALESCE(search_text, content) AS content FROM wiki_pages
+            WHERE agency_id = ? AND (title LIKE ? OR COALESCE(search_text, content) LIKE ?)' . (self::isManager($role) ? '' : " AND visibility = 'team'") . '
             ORDER BY (title LIKE ?) DESC, updated_at DESC LIMIT 30
         ');
         $stmt->execute([$agencyId, $like, $like, $like]);
@@ -96,7 +97,8 @@ final class WikiService
             'parentId' => $row['parent_id'] !== null ? (int)$row['parent_id'] : null,
             'title' => $row['title'],
             'content' => (string)$row['content'],
-            'html' => Markdown::render((string)$row['content']),
+            'format' => $row['content_format'],
+            'html' => self::renderContent((string)$row['content'], (string)$row['content_format']),
             'visibility' => $row['visibility'],
             'pinned' => (bool)$row['pinned'],
             'revision' => (int)$row['revision'],
@@ -111,13 +113,13 @@ final class WikiService
     /** @param array<string, mixed> $input */
     public function create(int $agencyId, int $userId, string $role, array $input): int
     {
-        [$title, $content, $visibility, $parentId] = $this->validate($agencyId, $role, $input, null);
+        [$title, $content, $visibility, $parentId, $format] = $this->validate($agencyId, $role, $input, null);
         $stmt = $this->db->prepare('SELECT COALESCE(MAX(sort_order), 0) + 1 FROM wiki_pages WHERE agency_id = ? AND parent_id <=> ?');
         $stmt->execute([$agencyId, $parentId]);
         $this->db->prepare('
-            INSERT INTO wiki_pages (agency_id, parent_id, title, content, visibility, sort_order, created_by, updated_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ')->execute([$agencyId, $parentId, $title, $content, $visibility, (int)$stmt->fetchColumn(), $userId, $userId]);
+            INSERT INTO wiki_pages (agency_id, parent_id, title, content, content_format, search_text, visibility, sort_order, created_by, updated_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ')->execute([$agencyId, $parentId, $title, $content, $format, self::searchText($content, $format), $visibility, (int)$stmt->fetchColumn(), $userId, $userId]);
 
         return (int)$this->db->lastInsertId();
     }
@@ -126,7 +128,7 @@ final class WikiService
     public function update(int $agencyId, int $pageId, int $userId, string $role, array $input): int
     {
         $current = $this->page($agencyId, $pageId, $role);
-        [$title, $content, $visibility, $parentId] = $this->validate($agencyId, $role, $input, $pageId);
+        [$title, $content, $visibility, $parentId, $format] = $this->validate($agencyId, $role, $input, $pageId);
         if (!self::isManager($role) && $visibility !== $current['visibility']) {
             $visibility = $current['visibility'];
         }
@@ -134,21 +136,21 @@ final class WikiService
         $baseRevision = (int)($input['revision'] ?? 0);
         $this->db->beginTransaction();
         try {
-            $stmt = $this->db->prepare('SELECT revision, title, content, updated_by FROM wiki_pages WHERE id = ? FOR UPDATE');
+            $stmt = $this->db->prepare('SELECT revision, title, content, content_format, updated_by FROM wiki_pages WHERE id = ? FOR UPDATE');
             $stmt->execute([$pageId]);
             $locked = $stmt->fetch(PDO::FETCH_ASSOC);
             if ($baseRevision > 0 && (int)$locked['revision'] !== $baseRevision) {
                 throw new ApiException(409, 'wiki_conflict', 'Otra persona guardó cambios en esta página mientras la editabas. Copia tu texto, recarga y vuelve a aplicarlo.');
             }
-            $changed = $locked['title'] !== $title || (string)$locked['content'] !== $content;
+            $changed = $locked['title'] !== $title || (string)$locked['content'] !== $content || $locked['content_format'] !== $format;
             if ($changed) {
-                $this->db->prepare('INSERT INTO wiki_revisions (page_id, revision, title, content, edited_by) VALUES (?, ?, ?, ?, ?)')
-                    ->execute([$pageId, (int)$locked['revision'], $locked['title'], $locked['content'], $locked['updated_by']]);
+                $this->db->prepare('INSERT INTO wiki_revisions (page_id, revision, title, content, content_format, edited_by) VALUES (?, ?, ?, ?, ?, ?)')
+                    ->execute([$pageId, (int)$locked['revision'], $locked['title'], $locked['content'], $locked['content_format'], $locked['updated_by']]);
             }
             $this->db->prepare('
-                UPDATE wiki_pages SET title = ?, content = ?, visibility = ?, parent_id = ?, updated_by = ?, revision = revision + ?
+                UPDATE wiki_pages SET title = ?, content = ?, content_format = ?, search_text = ?, visibility = ?, parent_id = ?, updated_by = ?, revision = revision + ?
                 WHERE id = ? AND agency_id = ?
-            ')->execute([$title, $content, $visibility, $parentId, $userId, $changed ? 1 : 0, $pageId, $agencyId]);
+            ')->execute([$title, $content, $format, self::searchText($content, $format), $visibility, $parentId, $userId, $changed ? 1 : 0, $pageId, $agencyId]);
             if ($changed) {
                 $this->pruneRevisions($pageId);
             }
@@ -213,7 +215,7 @@ final class WikiService
     {
         $this->page($agencyId, $pageId, $role);
         $stmt = $this->db->prepare('
-            SELECT r.id, r.revision, r.title, r.content, r.created_at, u.name AS user_name
+            SELECT r.id, r.revision, r.title, r.content, r.content_format, r.created_at, u.name AS user_name
             FROM wiki_revisions r LEFT JOIN users u ON u.id = r.edited_by
             WHERE r.page_id = ? ORDER BY r.revision DESC
         ');
@@ -223,7 +225,7 @@ final class WikiService
             'id' => (int)$row['id'],
             'revision' => (int)$row['revision'],
             'title' => $row['title'],
-            'html' => Markdown::render((string)$row['content']),
+            'html' => self::renderContent((string)$row['content'], (string)$row['content_format']),
             'user' => $row['user_name'],
             'createdAt' => $row['created_at'],
         ], $stmt->fetchAll(PDO::FETCH_ASSOC));
@@ -232,7 +234,7 @@ final class WikiService
     public function restore(int $agencyId, int $pageId, int $revisionId, int $userId, string $role): void
     {
         $page = $this->page($agencyId, $pageId, $role);
-        $stmt = $this->db->prepare('SELECT title, content FROM wiki_revisions WHERE id = ? AND page_id = ?');
+        $stmt = $this->db->prepare('SELECT title, content, content_format FROM wiki_revisions WHERE id = ? AND page_id = ?');
         $stmt->execute([$revisionId, $pageId]);
         $revision = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($revision === false) {
@@ -241,6 +243,7 @@ final class WikiService
         $this->update($agencyId, $pageId, $userId, $role, [
             'title' => $revision['title'],
             'content' => $revision['content'],
+            'format' => $revision['content_format'],
             'visibility' => $page['visibility'],
             'parent_id' => $page['parentId'] ?? 0,
             'revision' => $page['revision'],
@@ -250,6 +253,29 @@ final class WikiService
     public function preview(string $markdown): string
     {
         return Markdown::render(mb_substr($markdown, 0, 500000));
+    }
+
+    /** HTML seguro para mostrar: el HTML ya se guardó saneado; el Markdown antiguo se renderiza escapado. */
+    public static function renderContent(string $content, string $format): string
+    {
+        return $format === 'html' ? $content : Markdown::render($content);
+    }
+
+    /** Markdown de ejemplo → HTML del editor (las líneas "- [ ]" pasan a ser listas de tareas). */
+    private static function seedHtml(string $markdown): string
+    {
+        $html = Markdown::render($markdown);
+        if (!str_contains($html, '<li>[ ] ')) {
+            return $html;
+        }
+        $html = preg_replace('~<li>\[ \] (.*?)</li>~s', '<li data-type="taskItem" data-checked="false"><label><input type="checkbox"><span></span></label><div><p>$1</p></div></li>', $html) ?? $html;
+
+        return str_replace('<ul>', '<ul data-type="taskList">', $html);
+    }
+
+    public static function searchText(string $content, string $format): string
+    {
+        return $format === 'html' ? HtmlSanitizer::toText($content) : $content;
     }
 
     /** Crea páginas de ejemplo si la wiki está vacía. Devuelve cuántas creó. */
@@ -263,10 +289,10 @@ final class WikiService
         }
         $created = 0;
         foreach (self::templates() as $template) {
-            $parent = $this->create($agencyId, $userId, $role, ['title' => $template['title'], 'content' => $template['content']]);
+            $parent = $this->create($agencyId, $userId, $role, ['title' => $template['title'], 'content' => self::seedHtml($template['content']), 'format' => 'html']);
             $created++;
             foreach ($template['children'] ?? [] as $child) {
-                $this->create($agencyId, $userId, $role, ['title' => $child['title'], 'content' => $child['content'], 'parent_id' => $parent]);
+                $this->create($agencyId, $userId, $role, ['title' => $child['title'], 'content' => self::seedHtml($child['content']), 'format' => 'html', 'parent_id' => $parent]);
                 $created++;
             }
         }
@@ -276,18 +302,23 @@ final class WikiService
 
     // ---------------------------------------------------------------------------------------------
 
-    /** @return array{0: string, 1: string, 2: string, 3: ?int} */
+    /** @return array{0: string, 1: string, 2: string, 3: ?int, 4: string} */
     private function validate(int $agencyId, string $role, array $input, ?int $pageId): array
     {
         $title = trim((string)($input['title'] ?? ''));
+        // El editor envía HTML (se sanea siempre); "markdown" solo se conserva al restaurar versiones antiguas.
+        $format = ($input['format'] ?? 'html') === 'markdown' ? 'markdown' : 'html';
         $content = str_replace("\r\n", "\n", (string)($input['content'] ?? ''));
+        if ($format === 'html') {
+            $content = HtmlSanitizer::clean($content);
+        }
         $visibility = (string)($input['visibility'] ?? 'team');
         $parentId = (int)($input['parent_id'] ?? 0);
 
         if ($title === '' || mb_strlen($title) > 180) {
             throw new DomainException('El título es obligatorio (máximo 180 caracteres).');
         }
-        if (strlen($content) > 500000) {
+        if ($format === 'markdown' && strlen($content) > 500000) {
             throw new DomainException('La página es demasiado larga (máximo ~500 KB de texto).');
         }
         if (!in_array($visibility, ['team', 'managers'], true) || ($visibility === 'managers' && !self::isManager($role))) {
@@ -315,7 +346,7 @@ final class WikiService
             }
         }
 
-        return [$title, $content, $visibility, $parentId > 0 ? $parentId : null];
+        return [$title, $content, $visibility, $parentId > 0 ? $parentId : null, $format];
     }
 
     private function pruneRevisions(int $pageId): void
