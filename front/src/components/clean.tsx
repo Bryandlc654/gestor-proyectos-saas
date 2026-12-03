@@ -4,6 +4,7 @@
  */
 import clsx from 'clsx';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { Modal } from './feedback';
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25';
@@ -64,7 +65,7 @@ export interface TabItem<K extends string> { key: K; label: string; count?: numb
 
 export function UnderlineTabs<K extends string>({ items, value, onChange, className }: { items: Array<TabItem<K>>; value: K; onChange: (key: K) => void; className?: string }) {
   return (
-    <div role="tablist" className={clsx('flex gap-6 overflow-x-auto border-b border-slate-100', className)}>
+    <div role="tablist" className={clsx('flex gap-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-slate-100', className)}>
       {items.map((item) => {
         const active = item.key === value;
         return (
@@ -250,5 +251,74 @@ export function PillSelect({ tone, className, children, ...props }: SelectHTMLAt
       </select>
       <ChevronDown className="pointer-events-none absolute right-1.5 h-3 w-3 opacity-70" />
     </span>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------
+// Casillas, interruptor y modal estándar
+// ------------------------------------------------------------------------------------------------
+
+/** Fila con casilla (selección múltiple): título, detalle opcional y marca propia. */
+export function CheckRow({ checked, onChange, title, detail, mono = false, accent }: { checked: boolean; onChange: () => void; title: ReactNode; detail?: ReactNode; mono?: boolean; accent?: string }) {
+  return (
+    <label className={clsx('flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500/25', checked ? 'bg-brand-50/70' : 'hover:bg-slate-50')}>
+      <input type="checkbox" className="sr-only" checked={checked} onChange={onChange} />
+      <span className={clsx('flex h-4 w-4 shrink-0 items-center justify-center rounded border transition', checked ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white')}>
+        {checked && <Check className="h-3 w-3" strokeWidth={3} />}
+      </span>
+      {accent && <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: accent }} />}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm text-slate-800">{title}</span>
+        {detail && <span className={clsx('block truncate text-xs text-slate-500', mono && 'font-mono text-[11px]')}>{detail}</span>}
+      </span>
+    </label>
+  );
+}
+
+export function Switch({ checked, onChange, label, description }: { checked: boolean; onChange: (value: boolean) => void; label: string; description?: string }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-4">
+      <span className="min-w-0">
+        <span className="block text-sm text-slate-800">{label}</span>
+        {description && <span className="block text-xs text-slate-500">{description}</span>}
+      </span>
+      <input type="checkbox" role="switch" className="peer sr-only" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <span aria-hidden="true" className={clsx('relative h-5 w-9 shrink-0 rounded-full transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500/25', checked ? 'bg-slate-900' : 'bg-slate-200')}>
+        <span className={clsx('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all', checked ? 'left-[18px]' : 'left-0.5')} />
+      </span>
+    </label>
+  );
+}
+
+/** Modal con cabecera (icono + título), cuerpo con scroll y pie fijo. Cierra con Escape y clic fuera. */
+export function CleanModal({ open, onClose, icon, title, description, footer, children, size = 'lg' }: { open: boolean; onClose: () => void; icon?: ReactNode; title: string; description?: string; footer?: ReactNode; children: ReactNode; size?: 'md' | 'lg' }) {
+  const titleId = `modal-${title.replace(/\W+/g, '-').toLowerCase()}`;
+  return (
+    <Modal open={open} onClose={onClose} labelledBy={titleId} panelClassName={clsx('flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl', size === 'lg' ? 'max-w-3xl' : 'max-w-lg')}>
+      <div className="flex items-start gap-3 border-b border-slate-100 px-6 py-4">
+        {icon && <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">{icon}</span>}
+        <div className="min-w-0 flex-1">
+          <h2 id={titleId} className="text-base font-semibold text-slate-900">{title}</h2>
+          {description && <p className="text-xs text-slate-500">{description}</p>}
+        </div>
+        <IconButton label="Cerrar" onClick={onClose}><X className="h-4 w-4" /></IconButton>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+      {footer && <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3.5">{footer}</div>}
+    </Modal>
+  );
+}
+
+/** Aviso suave (sin borde) para información importante dentro de una página o modal. */
+export function Callout({ tone = 'slate', icon, title, children }: { tone?: 'slate' | 'amber' | 'emerald' | 'brand'; icon?: ReactNode; title?: string; children: ReactNode }) {
+  const tones = { slate: 'bg-slate-50 text-slate-700', amber: 'bg-amber-50 text-amber-900', emerald: 'bg-emerald-50 text-emerald-900', brand: 'bg-brand-50 text-brand-900' };
+  return (
+    <div className={clsx('flex gap-3 rounded-2xl p-4 text-sm', tones[tone])}>
+      {icon && <span className="mt-0.5 shrink-0 opacity-80">{icon}</span>}
+      <div className="min-w-0 flex-1">
+        {title && <p className="font-medium">{title}</p>}
+        <div className={clsx('text-xs leading-relaxed opacity-90', title && 'mt-0.5')}>{children}</div>
+      </div>
+    </div>
   );
 }

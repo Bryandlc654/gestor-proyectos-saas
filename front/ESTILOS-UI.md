@@ -94,7 +94,11 @@ con avatar). Entre controles de una barra: `gap-2`.
 | `Avatar` | Iniciales sobre pastel determinista por nombre. |
 | `Panel` | Tarjeta con cabecera *icono + título + descripción* y botón de cerrar. |
 | `SearchField` | Buscador con icono, ancho completo. |
-| `RolePill` / `RoleSelect` | Rol como etiqueta pastel; `RoleSelect` es un select con aspecto de etiqueta para cambiar el rol en línea. |
+| `PillSelect` | Select con aspecto de etiqueta pastel para cambiar un estado o rol en línea. |
+| `CheckRow` | Fila de selección múltiple (casilla propia + título + detalle, opcionalmente en monoespaciada). |
+| `Switch` | Interruptor encendido/apagado con etiqueta y descripción (activo = tinta oscura). |
+| `CleanModal` | Modal estándar: cabecera icono + título, cuerpo con scroll, pie fijo con acciones. Escape y clic fuera cierran. |
+| `Callout` | Aviso suave sin borde (`slate`, `amber`, `emerald`, `brand`) para información importante. |
 
 ## 8. Patrones
 
@@ -103,8 +107,14 @@ con avatar). Entre controles de una barra: `gap-2`.
   secundarios)* → *tabla*. Nada de tarjetas de KPI si los contadores ya están en las pestañas.
 - **Tabla:** sin cebra; hover `bg-slate-50/60`; acciones de fila como `IconButton` fantasma alineadas a la
   derecha; en móvil, filas como lista (avatar, nombre, etiqueta).
-- **Formularios en panel:** campos en rejilla de 2 columnas; elección de opciones con `CheckList` o
-  `Segmented`; pie con *Cancelar* (fantasma) y acción principal (tinta).
+- **Crear = modal.** Las altas (usuario, invitación, token…) se hacen en `CleanModal`, no en paneles
+  dentro de la página. Campos en rejilla de 2 columnas; elección con `CheckList`, `Segmented` o `CheckRow`;
+  pie con *Cancelar* (fantasma) y acción principal (tinta). El foco va al primer campo (`data-autofocus`).
+- **Secretos que se muestran una vez** (enlaces de invitación, tokens): se enseñan en el propio modal tras
+  crearlos, con botón *Copiar* y confirmación si se intenta cerrar sin copiar.
+- **Errores en modales largos:** desplazar el error a la vista al aparecer.
+- **Detalle de una fila:** botón fantasma con chevron que despliega un bloque bajo la fila (p. ej. webhook
+  y entregas de un token), en lugar de `<details>` o enlaces de texto.
 - **Estados vacíos:** icono en círculo `slate-100`, una frase y una acción.
 - **Destructivo:** el botón de borrar es fantasma gris y se vuelve `rose` al pasar el ratón; siempre con
   confirmación.
@@ -119,6 +129,7 @@ con avatar). Entre controles de una barra: `gap-2`.
 ## 10. Migración
 
 1. Piloto: `/app/users` ✅
-2. Siguientes candidatos: listados con la misma forma (Clientes/CRM, Proyectos, Cotizaciones).
-3. Al migrar un módulo, no tocar los componentes compartidos antiguos (`components/ui.tsx`) hasta que
+2. `/app/connections` ✅ · `/app/api-tokens` ✅
+3. Siguientes candidatos: listados con la misma forma (Clientes/CRM, Proyectos, Cotizaciones).
+4. Al migrar un módulo, no tocar los componentes compartidos antiguos (`components/ui.tsx`) hasta que
    la mayoría de módulos use `clean.tsx`; después, unificar.
