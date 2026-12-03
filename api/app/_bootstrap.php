@@ -59,6 +59,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
     }
 }
 
+// Contratos recurrentes: si el cron no corrió, los periodos vencidos se generan al usar la app
+// (como mucho una comprobación al día por sesión; la consulta es indexada y barata).
+$retainerCheckKey = 'retainers_checked_' . $agencyId;
+if ($agencyId > 0 && ($_SESSION[$retainerCheckKey] ?? '') !== date('Y-m-d')) {
+    $_SESSION[$retainerCheckKey] = date('Y-m-d');
+    try {
+        if (retainerService()->hasDue($agencyId)) {
+            retainerService()->runDue($agencyId);
+        }
+    } catch (Throwable $e) {
+        error_log('retainers (auto): ' . $e->getMessage());
+    }
+}
+
 /** @return array<string, bool> */
 function appModules(): array
 {

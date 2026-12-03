@@ -383,6 +383,24 @@ function apiTokenService(): ApiTokenService {
     return $service ??= new ApiTokenService(getDB());
 }
 
+function vaultService(): \App\Service\VaultService {
+    static $service = null;
+    return $service ??= new \App\Service\VaultService(
+        getDB(),
+        \App\Security\SecretBox::fromEnvironment(env('VAULT_KEY'), env('VAULT_KEY_VERSION'), env('VAULT_PREVIOUS_KEYS'))
+    );
+}
+
+function approvalService(): \App\Service\ApprovalService {
+    static $service = null;
+    return $service ??= new \App\Service\ApprovalService(getDB(), activityRepository(), notificationService());
+}
+
+function retainerService(): \App\Service\RetainerService {
+    static $service = null;
+    return $service ??= new \App\Service\RetainerService(getDB(), invoiceService(), taskRepository());
+}
+
 function rolePermissionService(): RolePermissionService {
     static $service = null;
     return $service ??= new RolePermissionService(getDB());

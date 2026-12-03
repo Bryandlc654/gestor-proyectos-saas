@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, CheckSquare, Copy, Eye, EyeOff, FolderKanban, LayoutDashboard, LayoutTemplate, MessagesSquare, MoreHorizontal, NotebookPen, Paperclip, Plus, Receipt, Settings2, Share2, UserCog, UserPlus, Users } from 'lucide-react';
+import { Archive, BadgeCheck, CheckSquare, Copy, Eye, EyeOff, FolderKanban, LayoutDashboard, LayoutTemplate, MessagesSquare, MoreHorizontal, NotebookPen, Paperclip, Plus, Receipt, Settings2, Share2, UserCog, UserPlus, Users } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useConfirm, useToast } from '../../components/feedback';
 import { ErrorState, Skeleton } from '../../components/ui';
 import { apiGet, apiPost } from '../../lib/api';
-import type { ProjectDetail, ProjectInsightsData, ProjectTabsData } from '../../types';
+import type { ApprovalsData, ProjectDetail, ProjectInsightsData, ProjectTabsData } from '../../types';
 import { TaskDetailModal } from '../tasks/TaskDetailModal';
 import { ClientTaskPreview, DuplicateModal, EditProjectModal, NewTaskModal, TeamModal, TemplateModal } from './project/ProjectModals';
 import { ShareProjectModal, ShareTeamModal } from './project/ShareModals';
@@ -16,9 +16,10 @@ const TasksTab = lazy(() => import('./project/TasksTab').then((m) => ({ default:
 const ConversationTab = lazy(() => import('./project/ConversationTab').then((m) => ({ default: m.ConversationTab })));
 const FilesTab = lazy(() => import('./project/FilesTab').then((m) => ({ default: m.FilesTab })));
 const FinanceTab = lazy(() => import('./project/FinanceTab').then((m) => ({ default: m.FinanceTab })));
+const ApprovalsTab = lazy(() => import('./project/ApprovalsTab').then((m) => ({ default: m.ApprovalsTab })));
 const MeetingsTab = lazy(() => import('./project/MeetingsTab').then((m) => ({ default: m.MeetingsTab })));
 
-const TAB_KEYS: TabKey[] = ['resumen', 'tareas', 'conversacion', 'archivos', 'actas', 'finanzas'];
+const TAB_KEYS: TabKey[] = ['resumen', 'tareas', 'conversacion', 'archivos', 'aprobaciones', 'actas', 'finanzas'];
 // Compatibilidad con enlaces antiguos (?tab=tasks, ?tab=comments...).
 const LEGACY_TABS: Record<string, [TabKey, Record<string, string>?]> = {
   tasks: ['tareas'], gantt: ['tareas', { vista: 'cronograma' }], checklists: ['tareas', { vista: 'checklists' }],
@@ -63,6 +64,8 @@ export function ProjectPage() {
   }, [rawTab, goTo]);
 
   const projectQuery = useQuery({ queryKey: ['project', id], queryFn: () => apiGet<ProjectDetail>('projects.php', { id }), enabled: Boolean(id) });
+  // Misma clave que la pestaña Aprobaciones: el contador y la pestaña comparten caché.
+  const approvalsQuery = useQuery({ queryKey: ['project-approvals', String(projectId)], queryFn: () => apiGet<ApprovalsData>('approvals.php', { project_id: projectId }), enabled: Boolean(id) });
   const tabsQuery = useQuery({ queryKey: ['project-tabs', id], queryFn: () => apiGet<ProjectTabsData>('project-tabs.php', { id }), enabled: Boolean(id) });
   const insightsQuery = useQuery({ queryKey: ['project-insights', id], queryFn: () => apiGet<ProjectInsightsData>('project-insights.php', { id }), enabled: Boolean(id) });
 
@@ -200,6 +203,7 @@ export function ProjectPage() {
   const finances = insights?.finances ?? null;
   const showFinances = Boolean(finances) && !context.clientView;
   const openTickets = (tabs?.tickets ?? []).filter((ticket) => ticket.status === 'abierto' || ticket.status === 'en_revision').length;
+  const pendingApprovals = (approvalsQuery.data?.requests ?? []).filter((request) => request.status === 'pending').length;
   const visibleFiles = context.clientView && preview ? 0 : (tabs?.files.length ?? 0) + (tabs?.links.length ?? 0);
 
   const TABS: Array<{ key: TabKey; label: string; icon: typeof CheckSquare; count?: number; alert?: boolean }> = [
@@ -207,6 +211,7 @@ export function ProjectPage() {
     { key: 'tareas', label: 'Tareas', icon: CheckSquare, count: data.tasks.length },
     { key: 'conversacion', label: 'Conversación', icon: MessagesSquare, count: openTickets > 0 ? openTickets : undefined, alert: openTickets > 0 },
     { key: 'archivos', label: 'Archivos', icon: Paperclip, count: visibleFiles },
+    { key: 'aprobaciones', label: 'Aprobaciones', icon: BadgeCheck, count: pendingApprovals > 0 ? pendingApprovals : undefined, alert: pendingApprovals > 0 },
     { key: 'actas', label: 'Actas', icon: NotebookPen },
     ...(showFinances ? [{ key: 'finanzas' as TabKey, label: 'Finanzas', icon: Receipt, alert: (finances?.totals.pending ?? 0) > 0 }] : []),
   ];
@@ -304,6 +309,7 @@ export function ProjectPage() {
           {activeTab === 'tareas' && <TasksTab />}
           {activeTab === 'conversacion' && <ConversationTab />}
           {activeTab === 'archivos' && <FilesTab />}
+          {activeTab === 'aprobaciones' && <ApprovalsTab />}
           {activeTab === 'actas' && <MeetingsTab />}
           {activeTab === 'finanzas' && <FinanceTab />}
         </Suspense>

@@ -20,9 +20,11 @@ final class RolePermissionService
         'dashboard' => 'Dashboard',
         'tasks' => 'Tareas',
         'calendar' => 'Calendario',
+        'vault' => 'Bóveda de accesos',
         'crm' => 'CRM',
         'invoices' => 'Facturación',
         'quotes' => 'Cotizaciones',
+        'retainers' => 'Contratos recurrentes',
         'finance' => 'Cobros y pagos',
         'cash' => 'Caja',
         'reports' => 'Reportes',
@@ -37,9 +39,9 @@ final class RolePermissionService
     ];
 
     public const GROUPS = [
-        'Operación diaria' => ['dashboard', 'tasks', 'calendar'],
+        'Operación diaria' => ['dashboard', 'tasks', 'calendar', 'vault'],
         'Comercial' => ['crm', 'quotes'],
-        'Finanzas' => ['invoices', 'finance', 'cash', 'reports', 'profitability'],
+        'Finanzas' => ['invoices', 'retainers', 'finance', 'cash', 'reports', 'profitability'],
         'Administración' => ['templates', 'trash', 'support', 'settings', 'users', 'connections', 'api-tokens'],
     ];
 
@@ -53,17 +55,17 @@ final class RolePermissionService
     /** Techo máximo de módulos que puede tener cada rol. */
     public const CEILINGS = [
         'project_manager' => [
-            'dashboard', 'tasks', 'calendar', 'crm', 'invoices', 'quotes', 'finance', 'cash',
+            'dashboard', 'tasks', 'calendar', 'vault', 'crm', 'invoices', 'retainers', 'quotes', 'finance', 'cash',
             'reports', 'profitability', 'templates', 'trash', 'support', 'settings',
         ],
-        'colaborador' => ['dashboard', 'tasks', 'calendar', 'settings'],
+        'colaborador' => ['dashboard', 'tasks', 'calendar', 'vault', 'settings'],
         'cliente' => ['dashboard', 'tasks', 'calendar', 'settings'],
     ];
 
     /** Valor inicial: cada rol arranca con todos los módulos de su techo. */
     public const DEFAULTS = [
         'project_manager' => [
-            'dashboard', 'tasks', 'calendar', 'crm', 'invoices', 'quotes', 'finance', 'cash',
+            'dashboard', 'tasks', 'calendar', 'vault', 'crm', 'invoices', 'retainers', 'quotes', 'finance', 'cash',
             'reports', 'profitability', 'templates', 'trash', 'support', 'settings',
         ],
         'colaborador' => ['dashboard', 'tasks', 'calendar', 'settings'],

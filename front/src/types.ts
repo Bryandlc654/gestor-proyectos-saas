@@ -1011,3 +1011,151 @@ export interface CrmCompanyHistory {
 }
 
 export interface CrmCompanyQuote { id: number; dealId: number | null; number: string; title: string; total: number; currency: string; status: string; statusLabel: string; issueDate: string }
+
+export interface VaultEntry {
+  id: number;
+  title: string;
+  category: string;
+  url: string | null;
+  username: string | null;
+  visibility: 'team' | 'managers' | 'private';
+  hasPassword: boolean;
+  hasNotes: boolean;
+  project: { id: number; name: string; color: string } | null;
+  createdBy: string | null;
+  updatedBy: string | null;
+  passwordChangedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  canEdit: boolean;
+  isOwn: boolean;
+}
+
+export interface VaultData {
+  configured: boolean;
+  entries: VaultEntry[];
+  categories: Record<string, string>;
+  visibilities: Record<string, string>;
+  projects: Array<{ id: number; name: string; color: string }>;
+  canRestrictToManagers: boolean;
+  canViewLog: boolean;
+}
+
+export interface VaultSecret {
+  password: string;
+  notes: string;
+}
+
+export interface VaultLogEntry {
+  id: number;
+  entryId: number | null;
+  entryTitle: string;
+  action: string;
+  ip: string | null;
+  user: string | null;
+  createdAt: string;
+}
+
+export interface ApprovalVersion {
+  id: number;
+  version: number;
+  note: string | null;
+  linkUrl: string | null;
+  fileName: string | null;
+  fileSize: number | null;
+  fileType: string | null;
+  downloadUrl: string | null;
+  previewUrl: string | null;
+  user: string | null;
+  createdAt: string;
+}
+
+export interface ApprovalEvent {
+  id: number;
+  version: number;
+  action: string;
+  comment: string | null;
+  user: string | null;
+  onBehalf: boolean;
+  createdAt: string;
+}
+
+export interface ApprovalRequest {
+  id: number;
+  title: string;
+  description: string | null;
+  status: 'pending' | 'approved' | 'changes_requested' | 'cancelled';
+  currentVersion: number;
+  dueDate: string | null;
+  task: { id: number; title: string } | null;
+  createdBy: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  versions: ApprovalVersion[];
+  events: ApprovalEvent[];
+}
+
+export interface ApprovalsData {
+  requests: ApprovalRequest[];
+  canPublish: boolean;
+  canDecide: boolean;
+  canDecideOnBehalf: boolean;
+  isClient: boolean;
+}
+
+export interface RetainerTask {
+  title: string;
+  description: string | null;
+  priority: string;
+  dueOffsetDays: number;
+  assignedUserId: number | null;
+}
+
+export interface RetainerPeriod {
+  id: number;
+  periodStart: string;
+  periodEnd: string;
+  tasksCreated: number;
+  automatic: boolean;
+  generatedAt: string;
+  invoice: { id: number; number: string; status: string; amount: number; paid: number; currency: string } | null;
+}
+
+export interface Retainer {
+  id: number;
+  name: string;
+  clientName: string | null;
+  company: { id: number; name: string } | null;
+  project: { id: number; name: string; color: string } | null;
+  amount: number;
+  monthlyAmount: number;
+  currency: string;
+  frequency: 'monthly' | 'quarterly' | 'yearly';
+  billingDay: number;
+  startDate: string;
+  endDate: string | null;
+  nextRunDate: string | null;
+  nextPeriodLabel: string | null;
+  dueDays: number;
+  autoInvoice: boolean;
+  autoTasks: boolean;
+  scope: string | null;
+  status: 'active' | 'paused' | 'ended';
+  tasks: RetainerTask[];
+  periods: RetainerPeriod[];
+  periodsGenerated: number;
+  createdAt: string;
+}
+
+export interface RetainersData {
+  retainers: Retainer[];
+  mrr: Record<string, number>;
+  projects: Array<{ id: number; name: string; color: string }>;
+  companies: Array<{ id: number; name: string }>;
+  users: Array<{ id: number; name: string }>;
+  frequencies: Record<string, string>;
+  currencies: string[];
+  today: string;
+}

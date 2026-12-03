@@ -26,6 +26,8 @@ const TrashPage = lazy(() => import('../features/trash/TrashPage').then((module)
 const SupportPage = lazy(() => import('../features/support/SupportPage').then((module) => ({ default: module.SupportPage })));
 const ConnectionsPage = lazy(() => import('../features/connections/ConnectionsPage').then((module) => ({ default: module.ConnectionsPage })));
 const ApiTokensPage = lazy(() => import('../features/apiTokens/ApiTokensPage').then((module) => ({ default: module.ApiTokensPage })));
+const RetainersPage = lazy(() => import('../features/retainers/RetainersPage').then((module) => ({ default: module.RetainersPage })));
+const VaultPage = lazy(() => import('../features/vault/VaultPage').then((module) => ({ default: module.VaultPage })));
 const CashPage = lazy(() => import('../features/cash/CashPage').then((module) => ({ default: module.CashPage })));
 
 function NotFoundPage() {
@@ -79,6 +81,8 @@ function PrivateRoutes() {
           <Route path="connections" element={<ConnectionsPage />} />
           <Route path="api-tokens" element={<ApiTokensPage />} />
           <Route path="cash" element={<CashPage />} />
+          <Route path="vault" element={<VaultPage />} />
+          <Route path="retainers" element={<RetainersPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

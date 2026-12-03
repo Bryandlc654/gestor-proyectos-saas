@@ -16,6 +16,7 @@ $navGroups = [
             ['module' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'LayoutDashboard', 'href' => '/app/dashboard'],
             ['module' => 'tasks', 'label' => 'Tareas', 'icon' => 'CheckSquare', 'href' => '/app/tasks'],
             ['module' => 'calendar', 'label' => 'Calendario', 'icon' => 'CalendarDays', 'href' => '/app/calendar'],
+            ['module' => 'vault', 'label' => 'Bóveda de accesos', 'icon' => 'Lock', 'href' => '/app/vault'],
         ],
     ],
     [
@@ -33,6 +34,7 @@ $navGroups = [
         'icon' => 'Wallet',
         'items' => [
             ['module' => 'invoices', 'label' => 'Facturación', 'icon' => 'Receipt', 'href' => '/app/billing'],
+            ['module' => 'retainers', 'label' => 'Contratos recurrentes', 'icon' => 'RefreshCw', 'href' => '/app/retainers'],
             ['module' => 'finance', 'label' => 'Cobros y pagos', 'icon' => 'Banknote', 'href' => '/app/finance'],
             ['module' => 'cash', 'label' => 'Caja', 'icon' => 'Landmark', 'href' => '/app/cash'],
             ['module' => 'profitability', 'label' => 'Rentabilidad', 'icon' => 'TrendingUp', 'href' => '/app/profitability'],
