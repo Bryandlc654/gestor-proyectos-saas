@@ -14,16 +14,17 @@ final class AgencyRepository
     {
     }
 
-    /** @return array{id: int, name: string, logo: ?string, slug: string}|null */
+    /** @return array{id: int, name: string, logo: ?string, logo_icon: ?string, slug: string}|null */
     public function find(int $id): ?array
     {
-        $stmt = $this->db->prepare("SELECT id, name, logo, slug FROM agencies WHERE id = ?");
+        $stmt = $this->db->prepare("SELECT id, name, logo, logo_icon, slug FROM agencies WHERE id = ?");
         $stmt->execute([$id]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ? [
             'id' => (int)$row['id'],
             'name' => $row['name'],
             'logo' => $row['logo'],
+            'logo_icon' => $row['logo_icon'],
             'slug' => (string)$row['slug'],
         ] : null;
     }
@@ -112,6 +113,12 @@ final class AgencyRepository
     public function setLogo(int $id, ?string $logo): void
     {
         $this->db->prepare("UPDATE agencies SET logo = ? WHERE id = ?")->execute([$logo, $id]);
+    }
+
+    /** Versión icono (cuadrada) del logo, usada en el menú lateral cerrado. */
+    public function setLogoIcon(int $id, ?string $icon): void
+    {
+        $this->db->prepare("UPDATE agencies SET logo_icon = ? WHERE id = ?")->execute([$icon, $id]);
     }
 
     // Código de conexión: 8 caracteres sin los que se confunden al dictarlos (0/O, 1/I), como "ABCD-2345"

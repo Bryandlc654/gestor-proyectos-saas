@@ -60,6 +60,8 @@ export function SettingsPage() {
   const [activityProject, setActivityProject] = useState('');
   const [activityPage, setActivityPage] = useState(1);
   const [brandingPreview, setBrandingPreview] = useState<{ url: string; name: string } | null>(null);
+  const [iconPreview, setIconPreview] = useState<{ url: string; name: string } | null>(null);
+  const [brandingFormKey, setBrandingFormKey] = useState(0);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['settings', activityAction, activityProject, activityPage],
@@ -124,10 +126,10 @@ export function SettingsPage() {
   });
   const saveBranding = useMutation({
     mutationFn: (form: FormData) => apiUploadRoot<{ message: string }>('/api/app/settings.php', form),
-    onSuccess: (result) => { setNotice(result.message); toast(result.message); setBrandingPreview(null); refreshBranding(); },
+    onSuccess: (result) => { setNotice(result.message); toast(result.message); setBrandingPreview(null); setIconPreview(null); setBrandingFormKey((value) => value + 1); refreshBranding(); },
   });
   const removeLogo = useMutation({
-    mutationFn: () => apiPost<{ message: string }>('settings.php', { action: 'remove_logo' }),
+    mutationFn: (action: 'remove_logo' | 'remove_logo_icon') => apiPost<{ message: string }>('settings.php', { action }),
     onSuccess: (result) => { setNotice(result.message); toast(result.message); refreshBranding(); },
   });
 
@@ -663,7 +665,7 @@ export function SettingsPage() {
             </div>
           </div>
 
-          <form className="space-y-6 p-6 sm:p-8" onSubmit={(event) => {
+          <form key={brandingFormKey} className="space-y-6 p-6 sm:p-8" onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
             form.set('action', 'save_branding');
@@ -684,10 +686,16 @@ export function SettingsPage() {
                     <h4 className="text-base font-semibold text-slate-900">{data.branding.name}</h4>
                     <span className="text-xs text-slate-400">{data.branding.logoUrl ? 'Logo personalizado cargado' : 'Usando icono predeterminado'}</span>
                   </div>
+                  <div className="ml-2 flex flex-col items-center gap-1 border-l border-slate-200 pl-4" title="Así se ve con el menú lateral cerrado">
+                    {data.branding.logoIconUrl
+                      ? <img src={data.branding.logoIconUrl} alt="Icono actual" className="h-10 w-10 rounded-lg border border-slate-200 bg-white object-contain p-0.5" />
+                      : <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-900 text-sm font-bold uppercase text-white">{data.branding.name.trim().charAt(0) || 'V'}</div>}
+                    <span className="text-[10px] text-slate-400">Menú cerrado</span>
+                  </div>
                 </div>
 
                 {data.branding.logoUrl && (
-                  <button type="button" disabled={removeLogo.isPending} onClick={async () => { if (await confirm({ title: 'Restablecer logo', description: 'Se usará el icono predeterminado de Vértice.', confirmLabel: 'Restablecer' })) removeLogo.mutate(); }} className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"><Trash2 className="h-3.5 w-3.5" /><span>Restablecer Logo</span></button>
+                  <button type="button" disabled={removeLogo.isPending} onClick={async () => { if (await confirm({ title: 'Restablecer logo', description: 'Se usará el icono predeterminado de Vértice.', confirmLabel: 'Restablecer' })) removeLogo.mutate('remove_logo'); }} className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"><Trash2 className="h-3.5 w-3.5" /><span>Restablecer Logo</span></button>
                 )}
               </div>
             </div>
@@ -707,7 +715,7 @@ export function SettingsPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">Subir Nuevo Logo</label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">Logo principal (menú abierto)</label>
               <label className="relative block cursor-pointer rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/40 p-6 text-center transition hover:border-brand-400 hover:bg-slate-50">
                 <input type="file" name="app_logo" accept="image/png, image/jpeg, image/webp, image/gif" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -726,6 +734,35 @@ export function SettingsPage() {
                     <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Upload className="h-5 w-5" /></div>
                     <p className="text-xs font-semibold text-slate-700">Haz clic o arrastra tu archivo de logo aquí</p>
                     <p className="mt-1 text-[11px] text-slate-400">Formatos recomendados: PNG o WEBP con fondo transparente (máx. 2MB)</p>
+                  </>
+                )}
+              </label>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label className="block text-xs font-medium text-slate-700">Icono para el menú cerrado</label>
+                {data.branding.logoIconUrl && (
+                  <button type="button" disabled={removeLogo.isPending} onClick={async () => { if (await confirm({ title: 'Quitar icono', description: 'Con el menú lateral cerrado se mostrará la inicial de la agencia.', confirmLabel: 'Quitar' })) removeLogo.mutate('remove_logo_icon'); }} className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700 disabled:opacity-60"><Trash2 className="h-3 w-3" />Quitar icono</button>
+                )}
+              </div>
+              <label className="relative block cursor-pointer rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/40 p-5 text-center transition hover:border-brand-400 hover:bg-slate-50">
+                <input type="file" name="app_logo_icon" accept="image/png, image/jpeg, image/webp, image/gif" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) { setIconPreview(null); return; }
+                  const reader = new FileReader();
+                  reader.onload = () => setIconPreview({ url: String(reader.result ?? ''), name: file.name });
+                  reader.readAsDataURL(file);
+                }} />
+                {iconPreview ? (
+                  <div className="flex items-center justify-center gap-3">
+                    <img src={iconPreview.url} alt="Vista previa del icono" className="h-12 w-12 rounded-lg border border-slate-200 bg-white object-contain p-0.5" />
+                    <span className="text-xs font-semibold text-slate-700">{iconPreview.name}</span>
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-xs font-semibold text-slate-700">Haz clic o arrastra el icono (isotipo) de tu marca</p>
+                    <p className="mt-1 text-[11px] text-slate-400">Imagen cuadrada, idealmente 256×256 px, PNG o WEBP con fondo transparente (máx. 2MB). Se muestra cuando el menú lateral está cerrado.</p>
                   </>
                 )}
               </label>

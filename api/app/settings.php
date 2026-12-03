@@ -164,16 +164,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
         if ($action === 'save_branding') {
             if (!isAdmin()) appJson(['error' => 'Solo administradores'], 403);
-            $logoError = (int)($_FILES['app_logo']['error'] ?? UPLOAD_ERR_NO_FILE);
-            // Si se eligió un logo y la subida falló, avisar antes de guardar nada (no a medias ni en silencio)
-            if ($logoError !== UPLOAD_ERR_OK && $logoError !== UPLOAD_ERR_NO_FILE) {
-                throw new \DomainException(uploadErrorMessage($logoError));
-            }
-            if ($logoError === UPLOAD_ERR_OK && (int)($_FILES['app_logo']['size'] ?? 0) > 2 * 1024 * 1024) {
-                throw new \DomainException('El logo no debe superar 2 MB.');
-            }
-            if ($logoError === UPLOAD_ERR_OK && !isset(ALLOWED_IMAGE_MIMES[detectMime((string)$_FILES['app_logo']['tmp_name'])])) {
-                throw new \DomainException('Formato no soportado. Usa PNG, JPG, WEBP o GIF.');
+            // Se validan los dos archivos antes de guardar nada (no a medias ni en silencio)
+            $uploads = ['app_logo' => 'El logo', 'app_logo_icon' => 'El icono'];
+            foreach ($uploads as $field => $label) {
+                $fileError = (int)($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE);
+                if ($fileError !== UPLOAD_ERR_OK && $fileError !== UPLOAD_ERR_NO_FILE) {
+                    throw new \DomainException(uploadErrorMessage($fileError));
+                }
+                if ($fileError === UPLOAD_ERR_OK && (int)($_FILES[$field]['size'] ?? 0) > 2 * 1024 * 1024) {
+                    throw new \DomainException($label . ' no debe superar 2 MB.');
+                }
+                if ($fileError === UPLOAD_ERR_OK && !isset(ALLOWED_IMAGE_MIMES[detectMime((string)$_FILES[$field]['tmp_name'])])) {
+                    throw new \DomainException('Formato no soportado. Usa PNG, JPG, WEBP o GIF.');
+                }
             }
             $newSlug = trim((string)($_POST['agency_slug'] ?? ''));
             if ($newSlug !== '') {
@@ -184,11 +187,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 agencyRepository()->rename($agencyId, mb_substr($newName, 0, 150));
             }
 
-            $currentLogo = (string)(currentAgency()['logo'] ?? '');
-            $logoMessage = 'Configuración de marca guardada.';
-            if (!empty($_FILES['app_logo']['name']) && $logoError === UPLOAD_ERR_OK) {
-                $mime = detectMime($_FILES['app_logo']['tmp_name']);
-                $extension = ALLOWED_IMAGE_MIMES[$mime] ?? null;
+            // Guarda el archivo en uploads/logo y borra el anterior. Devuelve la ruta relativa nueva.
+            $storeBrandImage = static function (string $field, string $suffix, string $current) use ($agencyId): string {
+                $extension = ALLOWED_IMAGE_MIMES[detectMime((string)$_FILES[$field]['tmp_name'])] ?? null;
                 if ($extension === null) {
                     throw new \DomainException('Formato no soportado. Usa PNG, JPG, WEBP o GIF.');
                 }
@@ -196,28 +197,43 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 if (!is_dir($dir)) {
                     mkdir($dir, 0755, true);
                 }
-                $filename = 'agency_' . $agencyId . '_' . time() . '.' . $extension;
-                if (!move_uploaded_file($_FILES['app_logo']['tmp_name'], $dir . '/' . $filename)) {
-                    throw new \DomainException('No se pudo guardar el archivo del logo.');
+                $filename = 'agency_' . $agencyId . $suffix . '_' . time() . '.' . $extension;
+                if (!move_uploaded_file($_FILES[$field]['tmp_name'], $dir . '/' . $filename)) {
+                    throw new \DomainException('No se pudo guardar el archivo.');
                 }
-                $oldPath = dirname(__DIR__, 2) . '/' . $currentLogo;
-                if ($currentLogo !== '' && is_file($oldPath)) {
+                $oldPath = dirname(__DIR__, 2) . '/' . $current;
+                if ($current !== '' && str_starts_with($current, 'uploads/logo/') && is_file($oldPath)) {
                     @unlink($oldPath);
                 }
-                agencyRepository()->setLogo($agencyId, 'uploads/logo/' . $filename);
-                $logoMessage = 'Logo y nombre de la aplicación actualizados.';
+                return 'uploads/logo/' . $filename;
+            };
+
+            $agencyRow = currentAgency();
+            $changed = [];
+            if (!empty($_FILES['app_logo']['name']) && (int)$_FILES['app_logo']['error'] === UPLOAD_ERR_OK) {
+                agencyRepository()->setLogo($agencyId, $storeBrandImage('app_logo', '', (string)($agencyRow['logo'] ?? '')));
+                $changed[] = 'logo';
             }
-            appJson(['success' => true, 'message' => $logoMessage]);
+            if (!empty($_FILES['app_logo_icon']['name']) && (int)$_FILES['app_logo_icon']['error'] === UPLOAD_ERR_OK) {
+                agencyRepository()->setLogoIcon($agencyId, $storeBrandImage('app_logo_icon', '_icon', (string)($agencyRow['logo_icon'] ?? '')));
+                $changed[] = 'icono';
+            }
+            appJson(['success' => true, 'message' => $changed === [] ? 'Configuración de marca guardada.' : 'Marca actualizada (' . implode(' e ', $changed) . ').']);
         }
 
-        if ($action === 'remove_logo') {
+        if ($action === 'remove_logo' || $action === 'remove_logo_icon') {
             if (!isAdmin()) appJson(['error' => 'Solo administradores'], 403);
-            $currentLogo = (string)(currentAgency()['logo'] ?? '');
-            if ($currentLogo !== '') {
-                $path = dirname(__DIR__, 2) . '/' . $currentLogo;
+            $isIcon = $action === 'remove_logo_icon';
+            $current = (string)(currentAgency()[$isIcon ? 'logo_icon' : 'logo'] ?? '');
+            if ($current !== '' && str_starts_with($current, 'uploads/logo/')) {
+                $path = dirname(__DIR__, 2) . '/' . $current;
                 if (is_file($path)) {
                     @unlink($path);
                 }
+            }
+            if ($isIcon) {
+                agencyRepository()->setLogoIcon($agencyId, null);
+                appJson(['success' => true, 'message' => 'Icono eliminado. Con el menú cerrado se mostrará la inicial de la agencia.']);
             }
             agencyRepository()->setLogo($agencyId, null);
             appJson(['success' => true, 'message' => 'Logo restablecido al diseño predeterminado.']);
@@ -340,6 +356,7 @@ appJson([
         'name' => $currentAgencyRow['name'],
         'slug' => (string)($currentAgencyRow['slug'] ?? ''),
         'logoUrl' => $logo !== '' ? '/' . ltrim($logo, '/') : null,
+        'logoIconUrl' => !empty($currentAgencyRow['logo_icon']) ? '/' . ltrim((string)$currentAgencyRow['logo_icon'], '/') : null,
     ] : null,
     'appUrl' => appUrl(),
 ]);

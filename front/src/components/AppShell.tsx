@@ -111,8 +111,15 @@ export function AppShell() {
       >
         <div className="sidebar-header flex h-16 items-center justify-between px-4 transition-all">
           <a href="/app/dashboard" className="flex min-w-0 items-center gap-2.5" title={bootstrap.agency.name}>
-            {bootstrap.agency.logoUrl ? (
+            {collapsed && bootstrap.agency.logoUrl ? (
+              // Menú cerrado: icono cuadrado de la agencia; si no lo subió, su inicial (el logo horizontal no cabe).
+              bootstrap.agency.logoIconUrl
+                ? <img src={bootstrap.agency.logoIconUrl} alt={bootstrap.agency.name} className="sidebar-logo-icon h-9 w-9 flex-shrink-0 rounded-lg object-contain" />
+                : <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-navy-900 text-sm font-bold uppercase text-white">{bootstrap.agency.name.trim().charAt(0) || 'V'}</div>
+            ) : bootstrap.agency.logoUrl ? (
               <img src={bootstrap.agency.logoUrl} alt={bootstrap.agency.name} className="sidebar-logo h-8 w-auto max-w-[160px] flex-shrink-0 rounded-md object-contain" />
+            ) : collapsed && bootstrap.agency.logoIconUrl ? (
+              <img src={bootstrap.agency.logoIconUrl} alt={bootstrap.agency.name} className="sidebar-logo-icon h-9 w-9 flex-shrink-0 rounded-lg object-contain" />
             ) : (
               <>
                 <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-navy-900 text-white"><DynamicIcon name="LayoutDashboard" className="h-4 w-4" /></div>
