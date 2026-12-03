@@ -132,7 +132,9 @@ export function useDialog(open: boolean, onClose: () => void) {
 
     const focusFirst = () => {
       const node = ref.current;
-      const target = node?.querySelector<HTMLElement>('[data-autofocus], input:not([type="hidden"]), select, textarea, button, [href], [tabindex]:not([tabindex="-1"])');
+      // [data-autofocus] tiene prioridad; si no hay, el primer elemento enfocable.
+      const target = node?.querySelector<HTMLElement>('[data-autofocus]')
+        ?? node?.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, button, [href], [tabindex]:not([tabindex="-1"])');
       target?.focus();
     };
     const timer = window.setTimeout(focusFirst, 40);

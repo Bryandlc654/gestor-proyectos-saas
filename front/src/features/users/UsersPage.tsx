@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight, Copy, Crown, FolderCheck, Mail, Send, ShieldCheck, Trash2, UserCog, UserPlus, Users, Wrench, X } from 'lucide-react';
 import { useState } from 'react';
 import { ErrorState, Skeleton } from '../../components/ui';
-import { Avatar, CheckList, CleanButton, CleanCard, CleanInput, FieldLabel, IconButton, Panel, Pill, PillSelect, SearchField, UnderlineTabs, type PillTone, type TabItem } from '../../components/clean';
-import { useConfirm, useDialog, useToast } from '../../components/feedback';
+import { Avatar, CheckList, CleanButton, CleanCard, CleanInput, FieldLabel, IconButton, Pill, PillSelect, SearchField, UnderlineTabs, type PillTone, type TabItem } from '../../components/clean';
+import { Modal, useConfirm, useDialog, useToast } from '../../components/feedback';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { apiGet, apiPost } from '../../lib/api';
 import { formatDate } from '../../lib/format';
@@ -33,6 +33,7 @@ export function UsersPage() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteLink, setInviteLink] = useState('');
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const [newUserOpen, setNewUserOpen] = useState(false);
   const [newUserDirty, setNewUserDirty] = useState(false);
@@ -43,6 +44,12 @@ export function UsersPage() {
     setNewUserOpen(false);
   };
   const [newUserRole, setNewUserRole] = useState<RoleKey>('cliente');
+  // El enlace solo se muestra una vez: avisar si se cierra sin copiarlo.
+  const closeInvite = async () => {
+    if (inviteLink && !linkCopied && !(await confirm({ title: 'Cerrar sin copiar el enlace', description: 'Por seguridad no se volverá a mostrar. Si lo pierdes, tendrás que revocar la invitación y crear otra.', confirmLabel: 'Cerrar', cancelLabel: 'Volver', tone: 'danger' }))) return;
+    setInviteLink('');
+    setInviteOpen(false);
+  };
   const [inviteRole, setInviteRole] = useState<RoleKey>('cliente');
   const [newUserProjects, setNewUserProjects] = useState<number[]>([]);
 
@@ -89,6 +96,7 @@ export function UsersPage() {
     onSuccess: (result) => {
       setInviteLink(`${window.location.origin}${result.invitePath}`);
       setCopied(false);
+      setLinkCopied(false);
       refresh();
       toast('Invitación creada.');
     },
@@ -135,28 +143,33 @@ export function UsersPage() {
           <p className="mt-1 text-sm text-slate-500">Quién entra a tu agencia y qué puede ver cada persona.</p>
         </div>
         <div className="flex items-center gap-2">
-          <CleanButton variant="secondary" icon={<Send className="h-4 w-4" />} onClick={() => { setNewUserOpen(false); setInviteOpen((value) => !value); }} aria-expanded={inviteOpen}>
+          <CleanButton variant="secondary" icon={<Send className="h-4 w-4" />} onClick={() => { setInviteLink(''); setCopied(false); setInviteRole('cliente'); createInvitation.reset(); setInviteOpen(true); }} aria-haspopup="dialog">
             Invitar
             {data.invitations.length > 0 && <span className="rounded-full bg-slate-100 px-1.5 text-[11px] tabular-nums text-slate-600">{data.invitations.length}</span>}
           </CleanButton>
-          <CleanButton icon={<UserPlus className="h-4 w-4" />} onClick={() => { setInviteOpen(false); setNewUserDirty(false); setNewUserOpen((value) => !value); }} aria-expanded={newUserOpen}>Nuevo usuario</CleanButton>
+          <CleanButton icon={<UserPlus className="h-4 w-4" />} onClick={() => { setNewUserDirty(false); setNewUserRole('cliente'); setNewUserProjects([]); createUser.reset(); setNewUserOpen(true); }} aria-haspopup="dialog">Nuevo usuario</CleanButton>
         </div>
       </div>
 
       {/* Invitar por enlace */}
-      {inviteOpen && (
-        <Panel icon={<Send className="h-4 w-4" />} title="Invitar por enlace" description="La persona crea su propia contraseña. El enlace caduca en 7 días y sirve una sola vez." onClose={() => setInviteOpen(false)}>
-          <form className="grid gap-5 lg:grid-cols-[1fr_1.2fr]" onSubmit={(event) => {
+      <Modal open={inviteOpen} onClose={() => void closeInvite()} labelledBy="invite-title" panelClassName="flex max-h-[calc(100vh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-start gap-3 border-b border-slate-100 px-6 py-4">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"><Send className="h-4 w-4" /></span>
+          <div className="min-w-0 flex-1">
+            <h2 id="invite-title" className="text-base font-semibold text-slate-900">Invitar por enlace</h2>
+            <p className="text-xs text-slate-500">La persona crea su propia contraseña. El enlace caduca en 7 días y sirve una sola vez.</p>
+          </div>
+          <IconButton label="Cerrar" onClick={() => void closeInvite()}><X className="h-4 w-4" /></IconButton>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <form id="invite-form" className="grid gap-6 md:grid-cols-[1fr_1.1fr]" onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
-            createInvitation.mutate({ email: String(form.get('email') ?? ''), role: inviteRole });
+            createInvitation.mutate({ email: String(form.get('email') ?? ''), role: inviteRole }, { onSuccess: () => (event.target as HTMLFormElement).reset() });
           }}>
-            <div className="space-y-4">
-              <div>
-                <FieldLabel htmlFor="invite-email">Correo electrónico</FieldLabel>
-                <CleanInput id="invite-email" name="email" type="email" required placeholder="persona@empresa.com" />
-              </div>
-              <CleanButton type="submit" disabled={createInvitation.isPending}>{createInvitation.isPending ? 'Generando…' : 'Generar enlace'}</CleanButton>
+            <div>
+              <FieldLabel htmlFor="invite-email">Correo electrónico</FieldLabel>
+              <CleanInput id="invite-email" name="email" type="email" required placeholder="persona@empresa.com" data-autofocus />
             </div>
             <div>
               <FieldLabel>Rol</FieldLabel>
@@ -174,6 +187,7 @@ export function UsersPage() {
                 <CleanButton variant="secondary" icon={copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />} onClick={async () => {
                   try { await navigator.clipboard.writeText(inviteLink); } catch { /* portapapeles no disponible */ }
                   setCopied(true);
+                  setLinkCopied(true);
                   window.setTimeout(() => setCopied(false), 2000);
                 }}>{copied ? 'Copiado' : 'Copiar'}</CleanButton>
               </div>
@@ -196,13 +210,24 @@ export function UsersPage() {
               </ul>
             </div>
           )}
-        </Panel>
-      )}
+        </div>
+        <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3.5">
+          <CleanButton variant="ghost" onClick={() => void closeInvite()}>Cerrar</CleanButton>
+          <CleanButton type="submit" form="invite-form" disabled={createInvitation.isPending}>{createInvitation.isPending ? 'Generando…' : 'Generar enlace'}</CleanButton>
+        </div>
+      </Modal>
 
       {/* Nuevo usuario */}
-      {newUserOpen && (
-        <Panel icon={<UserPlus className="h-4 w-4" />} title="Nuevo usuario" description="Crea la cuenta con una contraseña inicial y elige qué puede ver." onClose={() => void closeNewUser()}>
-          <form className="space-y-6" onChange={() => setNewUserDirty(true)} onSubmit={(event) => {
+      <Modal open={newUserOpen} onClose={() => void closeNewUser()} labelledBy="new-user-title" panelClassName="flex max-h-[calc(100vh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-start gap-3 border-b border-slate-100 px-6 py-4">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"><UserPlus className="h-4 w-4" /></span>
+          <div className="min-w-0 flex-1">
+            <h2 id="new-user-title" className="text-base font-semibold text-slate-900">Nuevo usuario</h2>
+            <p className="text-xs text-slate-500">Crea la cuenta con una contraseña inicial y elige qué puede ver.</p>
+          </div>
+          <IconButton label="Cerrar" onClick={() => void closeNewUser()}><X className="h-4 w-4" /></IconButton>
+        </div>
+          <form className="flex min-h-0 flex-1 flex-col" onChange={() => setNewUserDirty(true)} onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
             createUser.mutate({
@@ -213,11 +238,12 @@ export function UsersPage() {
               project_ids: JSON.stringify(newUserRole === 'admin' ? [] : newUserProjects),
             });
           }}>
-            <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
+            <div className="grid gap-6 md:grid-cols-[1fr_1.1fr]">
               <div className="space-y-4">
                 <div>
                   <FieldLabel htmlFor="new-name">Nombre completo</FieldLabel>
-                  <CleanInput id="new-name" name="name" required placeholder="Carlos Méndez" autoComplete="off" />
+                  <CleanInput id="new-name" name="name" data-autofocus required placeholder="Carlos Méndez" autoComplete="off" />
                 </div>
                 <div>
                   <FieldLabel htmlFor="new-email">Correo electrónico</FieldLabel>
@@ -246,14 +272,14 @@ export function UsersPage() {
             </div>
 
             {createUser.isError && <ErrorState message={createUser.error instanceof Error ? createUser.error.message : 'No se pudo crear el usuario.'} />}
+            </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3.5">
               <CleanButton variant="ghost" onClick={() => void closeNewUser()}>Cancelar</CleanButton>
               <CleanButton type="submit" disabled={createUser.isPending}>{createUser.isPending ? 'Creando…' : 'Crear usuario'}</CleanButton>
             </div>
           </form>
-        </Panel>
-      )}
+      </Modal>
 
       {/* Directorio */}
       <CleanCard>
