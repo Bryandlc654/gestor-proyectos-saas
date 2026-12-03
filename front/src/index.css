@@ -122,3 +122,18 @@
 @media (prefers-reduced-motion: reduce) {
   .auth-float { animation: none; }
 }
+
+/* Contenido Markdown renderizado en el servidor (wiki interna) */
+.md-content { font-size: 13px; line-height: 1.65; color: #334155; overflow-wrap: anywhere; }
+.md-content > * + * { margin-top: .75em; }
+.md-content h1 { font-size: 1.45em; font-weight: 700; color: #0f172a; letter-spacing: -.01em; }
+.md-content h2 { font-size: 1.2em; font-weight: 650; color: #0f172a; margin-top: 1.4em; }
+.md-content h3, .md-content h4, .md-content h5, .md-content h6 { font-size: 1.05em; font-weight: 600; color: #0f172a; margin-top: 1.2em; }
+.md-content ul { list-style: disc; padding-left: 1.4em; }
+.md-content ol { list-style: decimal; padding-left: 1.4em; }
+.md-content li + li { margin-top: .25em; }
+.md-content a { color: #0E66FF; text-decoration: underline; text-underline-offset: 2px; }
+.md-content code { background: #f1f5f9; border-radius: 6px; padding: .1em .35em; font-size: .9em; }
+.md-content pre { background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 12px 14px; overflow-x: auto; }
+.md-content pre code { background: transparent; padding: 0; color: inherit; }
+.md-content blockquote { border-left: 3px solid #cbd5e1; padding-left: 12px; color: #64748b; }

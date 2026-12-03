@@ -17,6 +17,7 @@ $navGroups = [
             ['module' => 'tasks', 'label' => 'Tareas', 'icon' => 'CheckSquare', 'href' => '/app/tasks'],
             ['module' => 'calendar', 'label' => 'Calendario', 'icon' => 'CalendarDays', 'href' => '/app/calendar'],
             ['module' => 'vault', 'label' => 'Bóveda de accesos', 'icon' => 'Lock', 'href' => '/app/vault'],
+            ['module' => 'wiki', 'label' => 'Wiki interna', 'icon' => 'BookOpen', 'href' => '/app/wiki'],
         ],
     ],
     [
@@ -26,6 +27,8 @@ $navGroups = [
         'items' => [
             ['module' => 'crm', 'label' => 'CRM', 'icon' => 'Contact', 'href' => '/app/crm'],
             ['module' => 'quotes', 'label' => 'Cotizaciones', 'icon' => 'FileText', 'href' => '/app/quotes'],
+            ['module' => 'briefs', 'label' => 'Formularios de brief', 'icon' => 'ClipboardList', 'href' => '/app/briefs'],
+            ['module' => 'nps', 'label' => 'Satisfacción (NPS)', 'icon' => 'Smile', 'href' => '/app/nps'],
         ],
     ],
     [

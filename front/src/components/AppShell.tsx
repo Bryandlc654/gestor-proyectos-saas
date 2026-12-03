@@ -34,6 +34,9 @@ const PAGE_TITLES: Array<[RegExp, string]> = [
   [/^\/cash/, 'Caja'],
   [/^\/vault/, 'Bóveda de accesos'],
   [/^\/retainers/, 'Contratos recurrentes'],
+  [/^\/wiki/, 'Wiki interna'],
+  [/^\/briefs/, 'Formularios de brief'],
+  [/^\/nps/, 'Satisfacción (NPS)'],
 ];
 
 export function AppShell() {

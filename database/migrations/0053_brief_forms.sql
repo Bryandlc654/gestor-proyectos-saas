@@ -1,0 +1,46 @@
+-- 0053_brief_forms: formularios públicos de brief/solicitud. Cada formulario tiene un enlace secreto,
+-- preguntas configurables (JSON) y puede crear empresa, contacto y negocio en el CRM al recibir respuestas.
+CREATE TABLE IF NOT EXISTS `brief_forms` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `agency_id` INT NOT NULL,
+    `public_token` CHAR(32) NOT NULL,
+    `title` VARCHAR(150) NOT NULL,
+    `intro` TEXT NULL,
+    `fields` MEDIUMTEXT NOT NULL,
+    `success_message` VARCHAR(500) NULL,
+    `create_deal` TINYINT(1) NOT NULL DEFAULT 1,
+    `owner_id` INT NULL,
+    `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+    `submissions_count` INT UNSIGNED NOT NULL DEFAULT 0,
+    `created_by` INT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY `uq_brief_forms_token` (`public_token`),
+    INDEX `idx_brief_forms_agency` (`agency_id`, `is_active`),
+    CONSTRAINT `fk_brief_forms_agency` FOREIGN KEY (`agency_id`) REFERENCES `agencies` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_brief_forms_owner` FOREIGN KEY (`owner_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_brief_forms_creator` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `brief_submissions` (
+    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `form_id` INT NOT NULL,
+    `agency_id` INT NOT NULL,
+    `name` VARCHAR(150) NOT NULL,
+    `email` VARCHAR(150) NOT NULL,
+    `company` VARCHAR(150) NULL,
+    `phone` VARCHAR(40) NULL,
+    `answers` MEDIUMTEXT NOT NULL,
+    `status` ENUM('new', 'reviewed', 'converted', 'archived') NOT NULL DEFAULT 'new',
+    `deal_id` INT NULL,
+    `ip` VARCHAR(45) NULL,
+    `user_agent` VARCHAR(255) NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX `idx_brief_sub_agency` (`agency_id`, `status`, `created_at`),
+    INDEX `idx_brief_sub_form` (`form_id`, `created_at`),
+    INDEX `idx_brief_sub_ip` (`ip`, `created_at`),
+    CONSTRAINT `fk_brief_sub_form` FOREIGN KEY (`form_id`) REFERENCES `brief_forms` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_brief_sub_agency` FOREIGN KEY (`agency_id`) REFERENCES `agencies` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_brief_sub_deal` FOREIGN KEY (`deal_id`) REFERENCES `crm_deals` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -401,6 +401,21 @@ function retainerService(): \App\Service\RetainerService {
     return $service ??= new \App\Service\RetainerService(getDB(), invoiceService(), taskRepository());
 }
 
+function briefService(): \App\Service\BriefService {
+    static $service = null;
+    return $service ??= new \App\Service\BriefService(getDB(), crmRepository(), notificationService());
+}
+
+function wikiService(): \App\Service\WikiService {
+    static $service = null;
+    return $service ??= new \App\Service\WikiService(getDB());
+}
+
+function npsService(): \App\Service\NpsService {
+    static $service = null;
+    return $service ??= new \App\Service\NpsService(getDB(), mailer(), appUrl(), notificationService());
+}
+
 function rolePermissionService(): RolePermissionService {
     static $service = null;
     return $service ??= new RolePermissionService(getDB());
