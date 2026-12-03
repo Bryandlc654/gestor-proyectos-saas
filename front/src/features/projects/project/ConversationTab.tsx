@@ -3,11 +3,12 @@ import { CheckSquare, ExternalLink, Image as ImageIcon, LifeBuoy, MessageSquare,
 import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LoadingButton, useConfirm, useToast } from '../../../components/feedback';
-import { ErrorState, Input, Select } from '../../../components/ui';
+import { ErrorState, Select } from '../../../components/ui';
 import { apiPostRoot, apiUploadRoot } from '../../../lib/api';
 import { COMMENT_IMAGE_ACCEPT, commentImageError } from '../../../lib/upload';
 import type { ProjectTabsData } from '../../../types';
 import { Avatar, errorMessage, FieldLabel, formatDateTime, ModalActions, ModalShell, PriorityBadge, relativeTime, SegmentedControl, useProject } from './shared';
+import { CleanInput as Input } from '../../../components/clean';
 
 type Channel = 'notas' | 'tickets';
 type Ticket = ProjectTabsData['tickets'][number];
@@ -15,10 +16,10 @@ type ProjectComment = ProjectTabsData['comments'][number];
 interface TicketReply { id: number; author_name: string; role_label: string; raw_message: string; created_at: string; can_delete?: boolean }
 
 const TICKET_STATUS: Record<string, { label: string; className: string }> = {
-  abierto: { label: 'Abierto', className: 'bg-amber-50 text-amber-700 ring-amber-200/70' },
-  en_revision: { label: 'En revisión', className: 'bg-brand-50 text-brand-700 ring-brand-200/70' },
-  resuelto: { label: 'Resuelto', className: 'bg-emerald-50 text-emerald-700 ring-emerald-200/70' },
-  cerrado: { label: 'Cerrado', className: 'bg-slate-100 text-slate-600 ring-slate-200/70' },
+  abierto: { label: 'Abierto', className: 'bg-amber-50 text-amber-700' },
+  en_revision: { label: 'En revisión', className: 'bg-brand-50 text-brand-700' },
+  resuelto: { label: 'Resuelto', className: 'bg-emerald-50 text-emerald-700' },
+  cerrado: { label: 'Cerrado', className: 'bg-slate-100 text-slate-600' },
 };
 
 /** Los endpoints clásicos responden 200 con success:false ante errores; aquí se convierten en excepciones. */
@@ -100,7 +101,7 @@ function NotesPanel() {
   return (
     <div className="space-y-4">
       {perms.comment ? (
-        <form className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-2xs focus-within:border-brand-300" onSubmit={(event) => { event.preventDefault(); publish.mutate({ content: text, parentId: null, file: image }); }}>
+        <form className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-2xs focus-within:border-brand-300" onSubmit={(event) => { event.preventDefault(); publish.mutate({ content: text, parentId: null, file: image }); }}>
           <textarea value={text} onChange={(event) => setText(event.target.value)} rows={2} placeholder="Escribe una nota, acuerdo o actualización para el equipo..." className="w-full resize-none border-0 p-1 text-sm leading-relaxed focus:outline-none focus:ring-0" />
           {preview && (
             <div className="relative mt-2 inline-block rounded-xl border border-slate-200 bg-slate-50 p-1.5">
@@ -120,14 +121,14 @@ function NotesPanel() {
                 event.target.value = '';
               }} />
             </label>
-            <LoadingButton type="submit" pending={publish.isPending && !publish.variables?.parentId} disabled={!text.trim() && !image} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"><Send className="h-3 w-3" />Publicar</LoadingButton>
+            <LoadingButton type="submit" pending={publish.isPending && !publish.variables?.parentId} disabled={!text.trim() && !image} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Send className="h-3 w-3" />Publicar</LoadingButton>
           </div>
         </form>
       ) : (
         <div className="rounded-2xl border border-amber-200/60 bg-amber-50/70 p-4 text-xs text-amber-800">Tienes acceso de solo lectura: puedes ver las notas, pero no publicar.</div>
       )}
 
-      {threads.length === 0 && <p className="py-8 text-center text-xs italic text-slate-400">Todavía no hay notas en este proyecto.</p>}
+      {threads.length === 0 && <p className="py-8 text-center text-xs italic text-slate-500">Todavía no hay notas en este proyecto.</p>}
       {threads.map((item) => {
         const thread = replies[item.id] ?? [];
         return (
@@ -137,15 +138,15 @@ function NotesPanel() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <div className="flex min-w-0 items-center gap-2">
-                    <h4 className="text-xs font-bold text-slate-900">{item.user}</h4>
-                    <span className="text-[11px] text-slate-400" title={formatDateTime(item.createdAt)}>{relativeTime(item.createdAt)}</span>
-                    {item.taskId && item.taskTitle && <span className="inline-flex min-w-0 items-center gap-1 rounded-md bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-700"><CheckSquare className="h-3 w-3" /><span className="truncate">{item.taskTitle}</span></span>}
+                    <h4 className="text-xs font-semibold text-slate-900">{item.user}</h4>
+                    <span className="text-xs text-slate-500" title={formatDateTime(item.createdAt)}>{relativeTime(item.createdAt)}</span>
+                    {item.taskId && item.taskTitle && <span className="inline-flex min-w-0 items-center gap-1 rounded-md bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700"><CheckSquare className="h-3 w-3" /><span className="truncate">{item.taskTitle}</span></span>}
                   </div>
                   {canDelete(item) && <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar nota', description: 'La nota se eliminará del proyecto.', confirmLabel: 'Eliminar', tone: 'danger' })) remove.mutate(item.id); }} className="rounded p-1 text-slate-300 opacity-0 transition hover:text-rose-600 group-hover:opacity-100" title="Eliminar nota"><Trash2 className="h-3.5 w-3.5" /></button>}
                 </div>
                 {item.content && <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-slate-600">{item.content}</p>}
                 {item.imagePath && <a href={item.imagePath} target="_blank" rel="noreferrer"><img src={item.imagePath} alt="Imagen adjunta" className="mt-2.5 max-h-72 rounded-xl border border-slate-200" /></a>}
-                {perms.comment && <button type="button" onClick={() => { setReplyTo(replyTo === item.id ? null : item.id); setReplyText(''); }} className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 hover:text-brand-700"><Reply className="h-3 w-3" />Responder{thread.length > 0 ? ` · ${thread.length}` : ''}</button>}
+                {perms.comment && <button type="button" onClick={() => { setReplyTo(replyTo === item.id ? null : item.id); setReplyText(''); }} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700"><Reply className="h-3 w-3" />Responder{thread.length > 0 ? ` · ${thread.length}` : ''}</button>}
               </div>
             </div>
 
@@ -155,7 +156,7 @@ function NotesPanel() {
                   <div key={reply.id} className="group/reply flex items-start gap-2.5">
                     <Avatar name={reply.user} url={reply.avatarUrl} size="h-6 w-6 text-[9px]" />
                     <div className="min-w-0 flex-1 rounded-xl bg-slate-50 px-3 py-2">
-                      <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-800">{reply.user}</span><span className="text-[10px] text-slate-400" title={formatDateTime(reply.createdAt)}>{relativeTime(reply.createdAt)}</span></div>
+                      <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-800">{reply.user}</span><span className="text-xs text-slate-500" title={formatDateTime(reply.createdAt)}>{relativeTime(reply.createdAt)}</span></div>
                       {reply.content && <p className="mt-0.5 whitespace-pre-line text-xs leading-relaxed text-slate-600">{reply.content}</p>}
                       {reply.imagePath && <img src={reply.imagePath} alt="" className="mt-2 max-h-48 rounded-lg border border-slate-200" />}
                     </div>
@@ -168,7 +169,7 @@ function NotesPanel() {
             {replyTo === item.id && (
               <form className="ml-11 mt-3 flex items-end gap-2 border-l-2 border-slate-100 pl-4" onSubmit={(event) => { event.preventDefault(); if (replyText.trim()) publish.mutate({ content: replyText, parentId: item.id }); }}>
                 <textarea value={replyText} onChange={(event) => setReplyText(event.target.value)} autoFocus rows={2} placeholder={`Responder a ${item.user}...`} className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs focus:border-brand-300 focus:outline-none" />
-                <LoadingButton type="submit" pending={publish.isPending && publish.variables?.parentId === item.id} disabled={!replyText.trim()} className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"><Send className="h-3 w-3" />Enviar</LoadingButton>
+                <LoadingButton type="submit" pending={publish.isPending && publish.variables?.parentId === item.id} disabled={!replyText.trim()} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Send className="h-3 w-3" />Enviar</LoadingButton>
               </form>
             )}
           </article>
@@ -194,19 +195,19 @@ function TicketsPanel() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl value={scope} onChange={setScope} options={[{ value: 'abiertos', label: 'Abiertos' }, { value: 'todos', label: `Todos (${tickets.length})` }]} />
-        {perms.createTickets && <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-brand-700"><Plus className="h-3.5 w-3.5" />Nuevo ticket</button>}
+        {perms.createTickets && <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Plus className="h-3.5 w-3.5" />Nuevo ticket</button>}
       </div>
 
       {tickets.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-12 text-center">
+        <div className="rounded-2xl p-12 text-center bg-slate-50/70">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600"><LifeBuoy className="h-6 w-6" /></div>
           <h3 className="text-sm font-semibold text-slate-800">No hay tickets</h3>
           <p className="mt-1 text-xs text-slate-500">Las incidencias y solicitudes de cambio aparecerán aquí.</p>
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-            {visible.length === 0 && <p className="px-4 py-10 text-center text-xs text-slate-400">No hay tickets abiertos. 🎉</p>}
+          <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xs">
+            {visible.length === 0 && <p className="px-4 py-10 text-center text-xs text-slate-500">No hay tickets abiertos. 🎉</p>}
             <ul className="max-h-[32rem] divide-y divide-slate-100 overflow-y-auto">
               {visible.map((ticket) => {
                 const status = TICKET_STATUS[ticket.status] ?? TICKET_STATUS.abierto;
@@ -215,11 +216,11 @@ function TicketsPanel() {
                   <li key={ticket.id}>
                     <button type="button" onClick={() => select(ticket.id)} className={`w-full px-4 py-3 text-left transition ${active ? 'bg-brand-50/70' : 'hover:bg-slate-50'}`}>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] font-semibold text-slate-400">#TK-{ticket.id}</span>
-                        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${status.className}`}>{status.label}</span>
+                        <span className="font-mono text-xs font-semibold text-slate-500">#TK-{ticket.id}</span>
+                        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${status.className}`}>{status.label}</span>
                       </div>
                       <p className={`mt-1 truncate text-xs font-semibold ${active ? 'text-brand-800' : 'text-slate-800'}`}>{ticket.title}</p>
-                      <p className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-400">
+                      <p className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
                         <span>{relativeTime(ticket.createdAt)}</span>
                         {ticket.repliesCount > 0 && <span className="inline-flex items-center gap-0.5"><MessageSquare className="h-3 w-3" />{ticket.repliesCount}</span>}
                         <span className="capitalize">· {ticket.priority}</span>
@@ -230,7 +231,7 @@ function TicketsPanel() {
               })}
             </ul>
           </div>
-          {selected ? <TicketDetail key={selected.id} ticket={selected} /> : <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center text-xs text-slate-400">Selecciona un ticket para ver la conversación.</div>}
+          {selected ? <TicketDetail key={selected.id} ticket={selected} /> : <div className="rounded-2xl p-10 text-center text-xs text-slate-500 bg-slate-50/70">Selecciona un ticket para ver la conversación.</div>}
         </div>
       )}
 
@@ -272,43 +273,43 @@ function TicketDetail({ ticket }: { ticket: Ticket }) {
   const submit = (event: FormEvent) => { event.preventDefault(); if (message.trim()) reply.mutate(message.trim()); };
 
   return (
-    <div className="flex min-h-[24rem] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+    <div className="flex min-h-[24rem] flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xs">
       <div className="space-y-2 border-b border-slate-100 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-mono text-[11px] font-semibold text-slate-400">#TK-{ticket.id}</p>
+            <p className="font-mono text-xs font-semibold text-slate-500">#TK-{ticket.id}</p>
             <h3 className="text-base font-semibold text-slate-900">{ticket.title}</h3>
           </div>
           <div className="flex items-center gap-2">
             {perms.changeTicketStatus ? (
-              <Select value={ticket.status} disabled={setStatus.isPending} onChange={(event) => setStatus.mutate(event.target.value)} aria-label="Estado del ticket" className="py-1.5 text-xs font-semibold">
+              <Select value={ticket.status} disabled={setStatus.isPending} onChange={(event) => setStatus.mutate(event.target.value)} aria-label="Estado del ticket" className="text-xs font-semibold h-9">
                 {Object.entries(TICKET_STATUS).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
               </Select>
-            ) : <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${status.className}`}>{status.label}</span>}
-            {perms.deleteTickets && <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar ticket', description: ticket.title, confirmLabel: 'Eliminar', tone: 'danger' })) remove.mutate(); }} className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Eliminar ticket"><Trash2 className="h-4 w-4" /></button>}
+            ) : <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${status.className}`}>{status.label}</span>}
+            {perms.deleteTickets && <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar ticket', description: ticket.title, confirmLabel: 'Eliminar', tone: 'danger' })) remove.mutate(); }} className="rounded-full p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Eliminar ticket"><Trash2 className="h-4 w-4" /></button>}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
           <PriorityBadge priority={ticket.priority} />
           <span>Reportado por <strong className="text-slate-600">{ticket.externalRequesterName || ticket.user || 'Sistema'}</strong></span>
           <span>{formatDateTime(ticket.createdAt)}</span>
-          {ticket.externalSource && <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700">API · {ticket.externalSource}</span>}
+          {ticket.externalSource && <span className="rounded-full bg-violet-50 px-2 py-0.5 font-semibold text-violet-700">API · {ticket.externalSource}</span>}
           {ticket.externalUrl && <a href={ticket.externalUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-brand-600"><ExternalLink className="h-3 w-3" />Ver en origen</a>}
         </div>
         <p className="whitespace-pre-line pt-1 text-[13px] leading-relaxed text-slate-600">{ticket.description}</p>
       </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/50 p-5">
-        {repliesQuery.isLoading && <p className="text-xs text-slate-400">Cargando conversación…</p>}
-        {repliesQuery.data?.length === 0 && <p className="text-center text-xs text-slate-400">Sin respuestas todavía.</p>}
+        {repliesQuery.isLoading && <p className="text-xs text-slate-500">Cargando conversación…</p>}
+        {repliesQuery.data?.length === 0 && <p className="text-center text-xs text-slate-500">Sin respuestas todavía.</p>}
         {repliesQuery.data?.map((item) => (
           <div key={item.id} className="group/reply flex items-start gap-2.5">
             <Avatar name={item.author_name} size="h-7 w-7 text-[10px]" />
             <div className="min-w-0 flex-1 rounded-xl border border-slate-200/70 bg-white px-3 py-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-800">{item.author_name} {item.role_label && <span className="ml-1 font-medium text-slate-400">· {item.role_label}</span>}</span>
+                <span className="text-xs font-semibold text-slate-800">{item.author_name} {item.role_label && <span className="ml-1 font-medium text-slate-400">· {item.role_label}</span>}</span>
                 <span className="flex items-center gap-1.5">
-                  <span className="text-[10px] text-slate-400" title={formatDateTime(item.created_at)}>{relativeTime(item.created_at)}</span>
+                  <span className="text-xs text-slate-500" title={formatDateTime(item.created_at)}>{relativeTime(item.created_at)}</span>
                   {item.can_delete && !preview && <button type="button" disabled={removeReply.isPending} onClick={async () => { if (await confirm({ title: 'Eliminar respuesta', description: 'La respuesta se quitará de la conversación del ticket.', confirmLabel: 'Eliminar', tone: 'danger' })) removeReply.mutate(item.id); }} className="rounded p-0.5 text-slate-300 opacity-0 transition hover:text-rose-600 group-hover/reply:opacity-100 focus:opacity-100" title="Eliminar respuesta"><Trash2 className="h-3 w-3" /></button>}
                 </span>
               </div>
@@ -321,7 +322,7 @@ function TicketDetail({ ticket }: { ticket: Ticket }) {
       {perms.createTickets && (
         <form onSubmit={submit} className="flex items-end gap-2 border-t border-slate-100 p-3">
           <textarea value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) submit(event); }} rows={2} placeholder="Escribe una respuesta… (Ctrl + Enter para enviar)" className="w-full resize-none rounded-xl border border-slate-200 p-2.5 text-xs focus:border-brand-300 focus:outline-none" />
-          <LoadingButton type="submit" pending={reply.isPending} disabled={!message.trim()} className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"><Send className="h-3 w-3" />Enviar</LoadingButton>
+          <LoadingButton type="submit" pending={reply.isPending} disabled={!message.trim()} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Send className="h-3 w-3" />Enviar</LoadingButton>
         </form>
       )}
     </div>
@@ -342,11 +343,11 @@ function NewTicketModal({ onClose, onCreated }: { onClose: () => void; onCreated
         const form = new FormData(event.currentTarget);
         create.mutate({ title: String(form.get('title') ?? ''), description: String(form.get('description') ?? ''), priority: String(form.get('priority') ?? 'media') });
       }}>
-        <div><FieldLabel>Asunto *</FieldLabel><Input name="title" required maxLength={200} autoFocus className="px-3.5 py-2.5 text-sm" /></div>
+        <div><FieldLabel>Asunto *</FieldLabel><Input name="title" required maxLength={200} autoFocus  /></div>
         <div><FieldLabel>Descripción *</FieldLabel><textarea name="description" rows={4} required className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" /></div>
-        <div><FieldLabel>Prioridad</FieldLabel><Select name="priority" defaultValue="media" className="w-full px-3.5 py-2.5"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="critica">Crítica</option></Select></div>
+        <div><FieldLabel>Prioridad</FieldLabel><Select name="priority" defaultValue="media" className="w-full h-9"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="critica">Crítica</option></Select></div>
         {create.isError && <ErrorState message={errorMessage(create.error, 'No se pudo crear el ticket.')} />}
-        <ModalActions onCancel={onClose}><LoadingButton type="submit" pending={create.isPending} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">Crear ticket</LoadingButton></ModalActions>
+        <ModalActions onCancel={onClose}><LoadingButton type="submit" pending={create.isPending} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Crear ticket</LoadingButton></ModalActions>
       </form>
     </ModalShell>
   );

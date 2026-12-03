@@ -11,6 +11,7 @@ import { formatDate, initials, isOverdue } from '../../lib/format';
 import type { Task, TasksResponse } from '../../types';
 import { useBootstrap } from '../auth/BootstrapProvider';
 import { TaskDetailModal } from './TaskDetailModal';
+import { AssigneeAvatars, taskAssigneeIds } from './AssigneePicker';
 import { EMPTY_EXTRAS, extrasCount, saveTaskExtras, TaskExtras, type TaskExtrasValue } from './TaskExtras';
 import { CleanButton, CleanInput, CleanModal } from '../../components/clean';
 
@@ -210,14 +211,14 @@ export function TasksPage() {
   const weekEnd = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   const quickCounts = {
     all: allTasks.length,
-    mine: allTasks.filter((task) => task.assignedUserId === bootstrap.user.id).length,
+    mine: allTasks.filter((task) => taskAssigneeIds(task).includes(bootstrap.user.id)).length,
     overdue: allTasks.filter((task) => !!task.dueDate && task.dueDate < today && !doneKeys.has(task.status)).length,
     unassigned: allTasks.filter((task) => !task.assignee).length,
     week: allTasks.filter((task) => !!task.dueDate && task.dueDate >= today && task.dueDate <= weekEnd && !doneKeys.has(task.status)).length,
     done: allTasks.filter((task) => doneKeys.has(task.status)).length,
   };
   const quickFilteredTasks = allTasks.filter((task) => {
-    if (quickFilter === 'mine') return task.assignedUserId === bootstrap.user.id;
+    if (quickFilter === 'mine') return taskAssigneeIds(task).includes(bootstrap.user.id);
     if (quickFilter === 'overdue') return !!task.dueDate && task.dueDate < today && !doneKeys.has(task.status);
     if (quickFilter === 'unassigned') return !task.assignee;
     if (quickFilter === 'week') return !!task.dueDate && task.dueDate >= today && task.dueDate <= weekEnd && !doneKeys.has(task.status);
@@ -496,7 +497,9 @@ export function TasksPage() {
                       {task.description && <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-slate-400">{task.description}</p>}
                       <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
                         <div className="flex min-w-0 items-center gap-2">
-                          {task.assignee ? (
+                          {task.assignees && task.assignees.length > 0 ? (
+                            <span className="inline-flex max-w-[130px] text-[10px] font-medium text-slate-600"><AssigneeAvatars people={task.assignees} size="xs" showName /></span>
+                          ) : task.assignee ? (
                             <span className="inline-flex max-w-[110px] items-center gap-1.5 truncate text-[10px] font-medium text-slate-600" title={task.assignee}>
                               <span className="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full bg-brand-50 text-[7px] font-bold text-brand-700">{initials(task.assignee)}</span>
                               <span className="truncate">{task.assignee}</span>
@@ -593,7 +596,7 @@ export function TasksPage() {
                                 </div>
                               </td>
                               <td className="whitespace-nowrap px-3 py-3">
-                                {task.assignee ? <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-600"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-50 text-[8px] font-bold text-brand-700">{initials(task.assignee)}</span>{task.assignee}</span> : <span className="text-[11px] text-slate-300">Sin asignar</span>}
+                                {task.assignees && task.assignees.length > 0 ? <span className="inline-flex max-w-[180px] text-[11px] text-slate-600"><AssigneeAvatars people={task.assignees} showName /></span> : task.assignee ? <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-600"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-50 text-[8px] font-bold text-brand-700">{initials(task.assignee)}</span>{task.assignee}</span> : <span className="text-[11px] text-slate-300">Sin asignar</span>}
                               </td>
                               <td className="whitespace-nowrap px-3 py-3"><span className="inline-flex items-center gap-1.5 text-[11px] capitalize text-slate-500"><span className={`h-1.5 w-1.5 rounded-full ${PRIORITY_DOTS[task.priority] ?? PRIORITY_DOTS.baja}`} />{task.priority}</span></td>
                               <td className={`whitespace-nowrap px-3 py-3 text-[11px] ${isOverdue(task.dueDate) ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{task.dueDate ? formatDate(task.dueDate) : '—'}</td>

@@ -20,6 +20,11 @@ use App\Support\Html;
  */
 final class TaskController
 {
+    public const MAX_ASSIGNEES = 10;
+
+    /** @var array<int, list<array{id: int, name: string}>> Responsables de las tareas que pinta presentTaskMini */
+    private array $miniAssignees = [];
+
     /**
      * @param array{id: int|string, role: string} $user Usuario autenticado
      */
@@ -61,19 +66,12 @@ final class TaskController
         $startDate = $this->normalizeDate($request->string('start_date'));
         $isMilestone = in_array($request->string('is_milestone'), ['1', 'on', 'true'], true);
         [$startDate, $dueDate, $isMilestone] = $this->normalizeSchedule($startDate, $dueDate, $isMilestone);
-        [$assignedUserId, $assigneeName] = $this->resolveAssignee($request, $projectId);
+        [$assigneeIds, $assigneeNames] = $this->resolveAssignees($request, $projectId);
 
-        $taskId = $this->tasks->create($projectId, $title, $description, $priority, $assignedUserId, $dueDate, null, $startDate, $isMilestone);
+        $taskId = $this->tasks->create($projectId, $title, $description, $priority, $assigneeIds[0] ?? null, $dueDate, null, $startDate, $isMilestone);
+        $this->tasks->setAssignees($taskId, $projectId, $assigneeIds);
         $this->activity?->logByUser((int)$this->user['id'], $projectId, 'task.created', 'Creó la tarea "' . $title . '"');
-
-        if ($assignedUserId !== null && $assignedUserId !== (int)$this->user['id']) {
-            $this->notifications?->notifyTaskAssignment(
-                $assignedUserId,
-                $title,
-                $projectId,
-                $this->projects->name($projectId) ?? 'un proyecto'
-            );
-        }
+        $this->notifyAssignees($assigneeIds, $title, $projectId);
 
         return [
             'success' => true,
@@ -84,7 +82,8 @@ final class TaskController
                 'description' => Html::e($description),
                 'priority' => $priority,
                 'status' => $this->defaultStatus(),
-                'assigned_to' => Html::e($assigneeName),
+                'assigned_to' => Html::e(implode(', ', $assigneeNames)),
+                'assignee_ids' => $assigneeIds,
                 'due_date' => $dueDate ? Format::date($dueDate) : 'Sin fecha',
                 'comments_count' => 0,
             ],
@@ -111,9 +110,10 @@ final class TaskController
         $description = $request->string('description');
         $priority = $request->enum('priority', TaskRepository::PRIORITIES, 'media');
         $dueDate = $this->normalizeDate($request->string('due_date'));
-        [$assignedUserId, $assigneeName] = $this->resolveAssignee($request, $projectId);
+        [$assigneeIds, $assigneeNames] = $this->resolveAssignees($request, $projectId);
 
-        $subtaskId = $this->tasks->create($projectId, $title, $description, $priority, $assignedUserId, $dueDate, $parentId, $dueDate, false);
+        $subtaskId = $this->tasks->create($projectId, $title, $description, $priority, $assigneeIds[0] ?? null, $dueDate, $parentId, $dueDate, false);
+        $this->tasks->setAssignees($subtaskId, $projectId, $assigneeIds);
         $this->activity?->logByUser(
             (int)$this->user['id'],
             $projectId,
@@ -121,14 +121,7 @@ final class TaskController
             'Creó la subtarea "' . $title . '" en "' . $parent['title'] . '"'
         );
 
-        if ($assignedUserId !== null && $assignedUserId !== (int)$this->user['id']) {
-            $this->notifications?->notifyTaskAssignment(
-                $assignedUserId,
-                $title,
-                $projectId,
-                $this->projects->name($projectId) ?? 'un proyecto'
-            );
-        }
+        $this->notifyAssignees($assigneeIds, $title, $projectId);
 
         return [
             'success' => true,
@@ -137,7 +130,8 @@ final class TaskController
                 'id' => $subtaskId,
                 'title' => Html::e($title),
                 'status' => $this->defaultStatus(),
-                'assigned_to' => Html::e($assigneeName),
+                'assigned_to' => Html::e(implode(', ', $assigneeNames)),
+                'assignee_ids' => $assigneeIds,
                 'due_date' => $dueDate ? Format::date($dueDate) : '',
                 'priority' => $priority,
             ],
@@ -165,24 +159,16 @@ final class TaskController
         $startDate = $this->normalizeDate($request->string('start_date'));
         $isMilestone = in_array($request->string('is_milestone'), ['1', 'on', 'true'], true);
         [$startDate, $dueDate, $isMilestone] = $this->normalizeSchedule($startDate, $dueDate, $isMilestone);
-        [$assignedUserId, $assigneeName] = $this->resolveAssignee($request, $projectId);
+        [$assigneeIds, $assigneeNames] = $this->resolveAssignees($request, $projectId);
 
-        $this->tasks->update($taskId, $projectId, $title, $description, $priority, $status, $assignedUserId, $dueDate, $startDate, $isMilestone);
+        $this->tasks->update($taskId, $projectId, $title, $description, $priority, $status, $assigneeIds[0] ?? null, $dueDate, $startDate, $isMilestone);
+        $added = $this->tasks->setAssignees($taskId, $projectId, $assigneeIds);
         if (($before['status'] ?? null) !== $status) {
             $this->tasks->updateStatus($taskId, $projectId, $status);
         }
         $this->activity?->logByUser((int)$this->user['id'], $projectId, 'task.updated', 'Editó la tarea "' . $title . '"');
 
-        if ($assignedUserId !== null
-            && $assignedUserId !== (int)$this->user['id']
-            && (int)($before['assigned_user_id'] ?? 0) !== $assignedUserId) {
-            $this->notifications?->notifyTaskAssignment(
-                $assignedUserId,
-                $title,
-                $projectId,
-                $this->projects->name($projectId) ?? 'un proyecto'
-            );
-        }
+        $this->notifyAssignees($added, $title, $projectId);
 
         return [
             'success' => true,
@@ -193,8 +179,9 @@ final class TaskController
                 'description' => Html::e($description),
                 'priority' => $priority,
                 'status' => $status,
-                'assigned_to' => Html::e($assigneeName ?: 'Sin asignar'),
-                'raw_assigned_to' => $assignedUserId ? (string)$assignedUserId : '',
+                'assigned_to' => Html::e($assigneeNames !== [] ? implode(', ', $assigneeNames) : 'Sin asignar'),
+                'raw_assigned_to' => $assigneeIds !== [] ? (string)$assigneeIds[0] : '',
+                'assignee_ids' => $assigneeIds,
                 'due_date' => $dueDate ? Format::date($dueDate) : 'Sin fecha',
                 'raw_due_date' => $dueDate ?: '',
             ],
@@ -389,6 +376,8 @@ final class TaskController
 
         $parent = !empty($task['parent_task_id']) ? $this->tasks->parentOf($taskId, $projectId) : null;
         $subtasks = $this->tasks->subtasks($taskId, $projectId);
+        $assignees = $this->tasks->assigneesFor([$taskId])[$taskId] ?? [];
+        $this->miniAssignees = $this->tasks->assigneesFor(array_column($subtasks, 'id'));
         $blockedBy = $this->tasks->dependenciesOf($taskId, $projectId);
         $blocks = $this->tasks->dependentsOf($taskId, $projectId);
         $dependencyOptions = $this->tasks->dependencyOptions($taskId, $projectId);
@@ -410,8 +399,9 @@ final class TaskController
                 'raw_description' => $task['description'],
                 'priority' => $task['priority'],
                 'status' => $task['status'],
-                'assigned_to' => Html::e($task['assigned_to'] ?: 'Sin asignar'),
+                'assigned_to' => Html::e($assignees !== [] ? implode(', ', array_column($assignees, 'name')) : ($task['assigned_to'] ?: 'Sin asignar')),
                 'raw_assigned_to' => $task['assigned_user_id'] ? (string)$task['assigned_user_id'] : '',
+                'assignees' => $assignees,
                 'due_date' => $task['due_date'] ? Format::date($task['due_date']) : 'Sin fecha',
                 'raw_due_date' => $task['due_date'] ?: '',
                 'start_date' => $task['start_date'] ? Format::date($task['start_date']) : 'Sin fecha',
@@ -602,27 +592,60 @@ final class TaskController
             'status' => $row['status'],
             'status_label' => Html::e($this->statusLabel((string)$row['status'])),
             'done' => $this->isDoneStatus((string)$row['status']),
-            'assigned_to' => Html::e((string)($row['assigned_to'] ?? '')),
+            'assigned_to' => Html::e(isset($this->miniAssignees[(int)$row['id']])
+                ? implode(', ', array_column($this->miniAssignees[(int)$row['id']], 'name'))
+                : (string)($row['assigned_to'] ?? '')),
             'due_date' => !empty($row['due_date']) ? Format::date($row['due_date']) : '',
             'priority' => $row['priority'] ?? 'media',
         ];
     }
 
     /**
-     * @return array{0: ?int, 1: string} [id del responsable, nombre] — el responsable debe ser miembro del proyecto
+     * Responsables enviados como `assigned_user_ids` (ids separados por comas, en orden) o, por compatibilidad,
+     * como un único `assigned_user_id`. Todos deben ser miembros del proyecto.
+     *
+     * @return array{0: list<int>, 1: list<string>} [ids, nombres]
      */
-    private function resolveAssignee(Request $request, int $projectId): array
+    private function resolveAssignees(Request $request, int $projectId): array
     {
-        $assignedUserId = $request->nullableInt('assigned_user_id');
-        if (!$assignedUserId) {
-            return [null, ''];
+        $raw = $request->input('assigned_user_ids');
+        if ($raw === null) {
+            $raw = $request->input('assigned_user_id', '');
+        }
+        $values = is_array($raw) ? $raw : explode(',', (string)$raw);
+        $ids = [];
+        foreach ($values as $value) {
+            $id = (int)trim((string)$value);
+            if ($id > 0 && !in_array($id, $ids, true)) {
+                $ids[] = $id;
+            }
+        }
+        if (count($ids) > self::MAX_ASSIGNEES) {
+            throw HttpException::invalid('Una tarea admite como máximo ' . self::MAX_ASSIGNEES . ' responsables.');
         }
 
-        $name = $this->projects->assigneeName($assignedUserId, $projectId);
-        if ($name === null) {
-            throw HttpException::invalid('El responsable debe ser miembro del proyecto');
+        $names = [];
+        foreach ($ids as $id) {
+            $name = $this->projects->assigneeName($id, $projectId);
+            if ($name === null) {
+                throw HttpException::invalid('El responsable debe ser miembro del proyecto');
+            }
+            $names[] = $name;
         }
-        return [$assignedUserId, $name];
+        return [$ids, $names];
+    }
+
+    /** @param list<int> $userIds Responsables recién añadidos; no se avisa a quien hace el cambio */
+    private function notifyAssignees(array $userIds, string $title, int $projectId): void
+    {
+        $userIds = array_values(array_filter($userIds, fn(int $id): bool => $id !== (int)$this->user['id']));
+        if ($userIds === [] || $this->notifications === null) {
+            return;
+        }
+        $projectName = $this->projects->name($projectId) ?? 'un proyecto';
+        foreach ($userIds as $userId) {
+            $this->notifications->notifyTaskAssignment($userId, $title, $projectId, $projectName);
+        }
     }
 
     private function role(): string

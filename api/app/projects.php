@@ -425,7 +425,10 @@ if ($projectId > 0) {
     $tasks = [];
     $doneStatuses = array_flip(taskStatusKeys('done'));
     $doneCount = 0;
-    foreach ($stmtTasks->fetchAll(PDO::FETCH_ASSOC) as $task) {
+    $taskRows = $stmtTasks->fetchAll(PDO::FETCH_ASSOC);
+    $assigneesByTask = taskRepository()->assigneesFor(array_column($taskRows, 'id'));
+    foreach ($taskRows as $task) {
+        $assignees = $assigneesByTask[(int)$task['id']] ?? [];
         if (isset($doneStatuses[$task['status']])) {
             $doneCount++;
         }
@@ -438,8 +441,9 @@ if ($projectId > 0) {
             'priority' => $task['priority'],
             'dueDate' => $task['due_date'],
             'startDate' => $task['start_date'] ?? null,
-            'assignee' => $task['assignee_name'],
+            'assignee' => $assignees !== [] ? implode(', ', array_column($assignees, 'name')) : $task['assignee_name'],
             'assignedUserId' => $task['assigned_user_id'] !== null ? (int)$task['assigned_user_id'] : null,
+            'assignees' => $assignees,
             'commentsCount' => (int)$task['comments_count'],
             'sortOrder' => (int)($task['sort_order'] ?? 0),
         ];

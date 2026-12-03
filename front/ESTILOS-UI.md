@@ -130,6 +130,9 @@ con avatar). Entre controles de una barra: `gap-2`.
 
 1. Piloto: `/app/users` ✅
 2. `/app/connections` ✅ · `/app/api-tokens` ✅
-3. Siguientes candidatos: listados con la misma forma (Clientes/CRM, Proyectos, Cotizaciones).
-4. Al migrar un módulo, no tocar los componentes compartidos antiguos (`components/ui.tsx`) hasta que
+3. Proyectos ✅ (listado, cabecera y pestañas del proyecto, modales del módulo). Las piezas propias del módulo
+   (`ModalShell`, `ModalActions`, `FieldLabel`, `Avatar`, `PriorityBadge`, `SegmentedControl` en
+   `features/projects/project/shared.tsx`) ya siguen esta guía; el cronograma (Gantt) conserva su densidad.
+4. Siguientes candidatos: listados con la misma forma (Clientes/CRM, Cotizaciones).
+5. Al migrar un módulo, no tocar los componentes compartidos antiguos (`components/ui.tsx`) hasta que
    la mayoría de módulos use `clean.tsx`; después, unificar.

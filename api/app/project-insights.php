@@ -97,7 +97,8 @@ if ($canSeeFinances) {
 
 $gantt = [];
 $stmt = getDB()->prepare("
-    SELECT t.id, t.title, t.status, t.priority, t.start_date, t.due_date, t.parent_task_id, t.is_milestone, u.name AS assignee
+    SELECT t.id, t.title, t.status, t.priority, t.start_date, t.due_date, t.parent_task_id, t.is_milestone,
+           COALESCE((SELECT GROUP_CONCAT(au.name ORDER BY ta.position SEPARATOR ', ') FROM task_assignees ta INNER JOIN users au ON au.id = ta.user_id WHERE ta.task_id = t.id), u.name) AS assignee
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assigned_user_id
     WHERE t.project_id = ? AND (t.start_date IS NOT NULL OR t.due_date IS NOT NULL)

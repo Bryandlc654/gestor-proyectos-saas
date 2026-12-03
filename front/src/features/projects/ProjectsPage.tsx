@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Building2, CalendarDays, CheckCircle2, Clock, FolderKanban, LayoutGrid, List, Plus, RotateCcw, Search, Share2, Users, Wallet, X } from 'lucide-react';
+import { AlertTriangle, CalendarDays, FolderKanban, Plus, RotateCcw, Share2, Users, Wallet } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Card, EmptyState, ErrorState, Input, PageHeader, Progress, Select, Skeleton } from '../../components/ui';
-import { LoadingButton, Modal, useConfirm, useToast } from '../../components/feedback';
+import { ErrorState, Select, Skeleton } from '../../components/ui';
+import { useConfirm, useToast } from '../../components/feedback';
+import { CheckRow, CleanButton, CleanCard, CleanInput, CleanModal, FieldLabel, Pill, PillSelect, SearchField, Segmented, UnderlineTabs, type PillTone, type TabItem } from '../../components/clean';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { apiGet, apiPost } from '../../lib/api';
 import { formatDate, formatMoney } from '../../lib/format';
@@ -15,10 +16,12 @@ const STATUS_LABELS: Record<string, string> = {
   en_espera: 'En espera',
   completado: 'Completado',
 };
+const STATUS_TONES: Record<string, PillTone> = { activo: 'emerald', en_espera: 'amber', completado: 'slate' };
+type TabKey = 'todos' | 'activo' | 'en_espera' | 'completado' | 'vencidos';
 
 const CURRENCIES = ['USD', 'EUR', 'MXN', 'PEN', 'COP', 'CLP', 'ARS'];
 const MEMBER_ROLES = [
-  { value: 'project_manager', label: 'Project Manager' },
+  { value: 'project_manager', label: 'Project manager' },
   { value: 'colaborador', label: 'Colaborador' },
   { value: 'cliente', label: 'Cliente' },
 ];
@@ -59,6 +62,7 @@ export function ProjectsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(() => searchParams.get('q') ?? '');
   const [status, setStatus] = useState(() => searchParams.get('status') ?? 'todos');
+  const [newStatus, setNewStatus] = useState('activo');
   const [view, setView] = useState<ViewKey>(() => (searchParams.get('view') === 'table' ? 'table' : 'grid'));
   const [sort, setSort] = useState<SortKey>(() => {
     const value = searchParams.get('sort');
@@ -109,6 +113,7 @@ export function ProjectsPage() {
   };
 
   const openCreate = () => {
+    setNewStatus('activo');
     setDirty(false);
     setTeam({});
     setFormError('');
@@ -181,20 +186,13 @@ export function ProjectsPage() {
     return (
       <div className="space-y-6">
         <Skeleton className="h-9 w-48" />
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-28" />)}</div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} className="h-44" />)}</div>
+        <Skeleton className="h-[28rem] rounded-2xl" />
       </div>
     );
   }
 
   if (error) return <ErrorState message={error instanceof Error ? error.message : 'No se pudieron cargar los proyectos.'} />;
 
-  const statsCards = [
-    { key: 'activo', label: 'Activos', value: stats.active, hint: 'en marcha', icon: FolderKanban, tone: 'bg-brand-50 text-brand-600' },
-    { key: 'en_espera', label: 'En espera', value: stats.waiting, hint: 'pausados', icon: Clock, tone: 'bg-amber-50 text-amber-500' },
-    { key: 'completado', label: 'Completados', value: stats.done, hint: 'finalizados', icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-500' },
-    { key: 'overdue', label: 'Vencidos', value: stats.overdue, hint: 'fuera de fecha', icon: AlertTriangle, tone: 'bg-rose-50 text-rose-500' },
-  ];
   const budgetText = Object.entries(stats.budgets)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 2)
@@ -206,148 +204,130 @@ export function ProjectsPage() {
     return { isOverdue, dueIn: project.dueDate ? daysUntil(project.dueDate) : null };
   };
 
+  const tab: TabKey = overdueOnly ? 'vencidos' : (status as TabKey);
+  const tabs: Array<TabItem<TabKey>> = [
+    { key: 'todos', label: 'Todos', count: allProjects.length },
+    { key: 'activo', label: 'Activos', count: stats.active },
+    { key: 'en_espera', label: 'En espera', count: stats.waiting },
+    { key: 'completado', label: 'Completados', count: stats.done },
+    { key: 'vencidos', label: 'Vencidos', count: stats.overdue },
+  ];
+  const changeTab = (key: TabKey) => {
+    if (key === 'vencidos') {
+      setOverdueOnly(true);
+      setStatus('todos');
+    } else {
+      setOverdueOnly(false);
+      setStatus(key);
+    }
+  };
+  const statusPill = (project: ProjectListItem) => <Pill tone={STATUS_TONES[project.status] ?? 'slate'}>{STATUS_LABELS[project.status] ?? project.status}</Pill>;
+  const bar = (project: ProjectListItem, width = 'w-full') => (
+    <span className={`flex items-center gap-2 ${width}`}>
+      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, project.progress))}%`, backgroundColor: project.color }} /></span>
+      <span className="text-xs font-medium tabular-nums text-slate-600">{project.progress}%</span>
+    </span>
+  );
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Proyectos"
-        subtitle={`${allProjects.length} proyectos visibles${budgetText ? ` · Presupuesto ${budgetText}` : ''}`}
-        actions={canCreate ? <button type="button" onClick={openCreate} className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-brand-500/25 transition hover:bg-brand-700"><Plus className="h-4 w-4" /> Nuevo proyecto</button> : undefined}
-      />
-
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {statsCards.map((card) => {
-          const Icon = card.icon;
-          const active = card.key === 'overdue' ? overdueOnly : status === card.key && !overdueOnly;
-          return (
-            <button
-              key={card.key}
-              type="button"
-              onClick={() => {
-                if (card.key === 'overdue') {
-                  setOverdueOnly(!overdueOnly);
-                  setStatus('todos');
-                } else {
-                  setOverdueOnly(false);
-                  setStatus(status === card.key ? 'todos' : card.key);
-                }
-              }}
-              aria-pressed={active}
-              className={`text-left transition ${active ? 'ring-2 ring-brand-500/40' : ''}`}
-            >
-              <Card className="h-full space-y-2 p-4 hover:border-slate-300 sm:p-5">
-                <div className="flex items-center justify-between"><span className="text-xs font-medium text-slate-500">{card.label}</span><span className={`flex h-8 w-8 items-center justify-center rounded-lg ${card.tone}`}><Icon className="h-4 w-4" /></span></div>
-                <p className="text-2xl font-semibold leading-none tracking-tight text-slate-900 sm:text-[26px]">{card.value}</p>
-                <span className="text-[11px] font-medium text-slate-400">{card.hint}</span>
-              </Card>
-            </button>
-          );
-        })}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Proyectos</h1>
+          <p className="mt-1 text-sm text-slate-500">{allProjects.length} {allProjects.length === 1 ? 'proyecto visible' : 'proyectos visibles'}{budgetText ? ` · Presupuesto ${budgetText}` : ''}</p>
+        </div>
+        {canCreate && <CleanButton icon={<Plus className="h-4 w-4" />} onClick={openCreate} aria-haspopup="dialog">Nuevo proyecto</CleanButton>}
       </div>
 
-      <Card className="p-4">
-        <div className="flex w-full flex-col gap-3 lg:flex-row lg:items-center">
-          <div className="relative w-full flex-1">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar proyecto, cliente o categoría..." className="pl-10 text-xs sm:text-sm" />
-          </div>
+      <CleanCard>
+        <div className="px-5 pt-4">
+          <UnderlineTabs items={tabs} value={tab} onChange={changeTab} />
+        </div>
+        <div className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center">
+          <SearchField value={search} onChange={setSearch} placeholder="Buscar proyecto, cliente o categoría" className="flex-1" />
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={status} onChange={(event) => { setStatus(event.target.value); setOverdueOnly(false); }}>
-              <option value="todos">Todos los estados</option>
-              <option value="activo">Activos</option>
-              <option value="en_espera">En espera</option>
-              <option value="completado">Completados</option>
-            </Select>
-            <Select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}>
+            <Select value={sort} onChange={(event) => setSort(event.target.value as SortKey)} aria-label="Ordenar proyectos" className="h-9 rounded-full">
               <option value="recent">Más recientes</option>
               <option value="name">Nombre A–Z</option>
               <option value="due">Entrega próxima</option>
               <option value="progress">Mayor progreso</option>
               <option value="budget">Mayor presupuesto</option>
             </Select>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-600">
-              <input type="checkbox" checked={sharedOnly} onChange={(event) => setSharedOnly(event.target.checked)} className="h-3.5 w-3.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
-              Compartidos
-            </label>
-            <div className="flex items-center rounded-xl bg-slate-100 p-0.5">
-              <button type="button" onClick={() => setView('grid')} className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${view === 'grid' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`} title="Vista de tarjetas"><LayoutGrid className="h-3.5 w-3.5" /><span className="hidden sm:inline">Tarjetas</span></button>
-              <button type="button" onClick={() => setView('table')} className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${view === 'table' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`} title="Vista de tabla"><List className="h-3.5 w-3.5" /><span className="hidden sm:inline">Tabla</span></button>
-            </div>
-            {(filtersActive || overdueOnly) && <button type="button" onClick={resetFilters} className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"><RotateCcw className="mr-1 inline h-3.5 w-3.5" />Limpiar</button>}
+            <button
+              type="button"
+              aria-pressed={sharedOnly}
+              onClick={() => setSharedOnly(!sharedOnly)}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 ${sharedOnly ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'}`}
+            >
+              <Share2 className="h-3.5 w-3.5" />Compartidos
+            </button>
+            <Segmented
+              label="Vista"
+              value={view}
+              onChange={setView}
+              options={[{ key: 'grid', label: 'Tarjetas' }, { key: 'table', label: 'Tabla' }]}
+            />
+            {filtersActive && <CleanButton variant="ghost" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} onClick={resetFilters}>Limpiar</CleanButton>}
           </div>
         </div>
-      </Card>
 
-      {projects.length === 0 ? (
-        <Card>
-          <EmptyState
-            title={filtersActive ? 'Sin proyectos que coincidan' : 'Aún no hay proyectos'}
-            description={filtersActive ? 'Prueba con otro estado, término o desactiva los filtros.' : 'Crea tu primer proyecto para organizar tareas, equipo y finanzas.'}
-            action={filtersActive
-              ? <button type="button" onClick={resetFilters} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><RotateCcw className="h-3.5 w-3.5" />Limpiar filtros</button>
-              : canCreate ? <button type="button" onClick={openCreate} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700"><Plus className="h-3.5 w-3.5" />Nuevo proyecto</button> : undefined}
-          />
-        </Card>
-      ) : view === 'grid' ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {projects.map((project) => {
-            const { isOverdue, dueIn } = projectMeta(project);
-            return (
-              <Link key={project.id} to={`/projects/${project.id}`} className="group">
-                <Card className="flex h-full flex-col p-5 transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl text-white" style={{ backgroundColor: project.color }}><FolderKanban className="h-5 w-5" /></span>
-                    <div className="flex flex-col items-end gap-1">
-                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${project.status === 'activo' ? 'bg-emerald-50 text-emerald-700' : project.status === 'completado' ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>
-                        {STATUS_LABELS[project.status] ?? project.status}
-                      </span>
-                      {isOverdue && <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-1.5 py-0.5 text-[9px] font-bold text-rose-600"><AlertTriangle className="h-2.5 w-2.5" />{dueIn !== null && dueIn < 0 ? `${Math.abs(dueIn)}d tarde` : 'Vence hoy'}</span>}
+        {projects.length === 0 ? (
+          <div className="border-t border-slate-100 px-5 py-16 text-center">
+            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><FolderKanban className="h-5 w-5" /></span>
+            <p className="mt-3 text-sm font-medium text-slate-900">{filtersActive ? 'Ningún proyecto coincide' : 'Aún no hay proyectos'}</p>
+            <p className="mt-1 text-xs text-slate-500">{filtersActive ? 'Prueba con otra pestaña o término.' : 'Crea tu primer proyecto para organizar tareas, equipo y finanzas.'}</p>
+            {filtersActive
+              ? <CleanButton variant="secondary" size="sm" className="mt-4" onClick={resetFilters}>Ver todos</CleanButton>
+              : canCreate && <CleanButton size="sm" className="mt-4" icon={<Plus className="h-3.5 w-3.5" />} onClick={openCreate}>Nuevo proyecto</CleanButton>}
+          </div>
+        ) : view === 'grid' ? (
+          <div className="grid gap-3 border-t border-slate-100 p-5 md:grid-cols-2 xl:grid-cols-3">
+            {projects.map((project) => {
+              const { isOverdue, dueIn } = projectMeta(project);
+              return (
+                <Link key={project.id} to={`/projects/${project.id}`} className="group flex flex-col rounded-2xl border border-slate-200/70 bg-white p-4 transition hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: project.color }} aria-hidden="true" />
+                    <div className="min-w-0 flex-1">
+                      <h2 className="truncate text-sm font-medium text-slate-900 group-hover:text-brand-700">{project.name}</h2>
+                      <p className="mt-0.5 truncate text-xs text-slate-500">{project.clientName || 'Sin cliente'} · {project.category || 'General'}</p>
                     </div>
+                    {statusPill(project)}
                   </div>
-                  <h2 className="mt-3 truncate text-sm font-semibold text-slate-900 group-hover:text-brand-700">{project.name}</h2>
-                  <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">{project.clientName ? `Cliente: ${project.clientName}` : 'Sin cliente'}</p>
-                  <p className="mt-0.5 flex items-center gap-1 truncate text-[10px] text-slate-400">
-                    <Building2 className="h-3 w-3 flex-shrink-0" /> <span className="truncate">{project.agencyName}</span>
-                    {project.shared && <><Share2 className="ml-1 h-3 w-3 flex-shrink-0" /> Compartido</>}
-                  </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-slate-500">
-                    <span>{project.category || 'General'}</span>
-                    <span className="text-slate-300">·</span>
-                    <span>{project.tasks} tarea{project.tasks === 1 ? '' : 's'}</span>
-                    <span className="text-slate-300">·</span>
-                    <span className="inline-flex items-center gap-1"><Users className="h-3 w-3" />{project.members}</span>
-                    {project.overdueTasks > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-600"><AlertTriangle className="h-2.5 w-2.5" />{project.overdueTasks} vencida{project.overdueTasks === 1 ? '' : 's'}</span>}
+                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                    <span className="tabular-nums">{project.tasks} {project.tasks === 1 ? 'tarea' : 'tareas'}</span>
+                    <span className="inline-flex items-center gap-1 tabular-nums"><Users className="h-3.5 w-3.5" />{project.members}</span>
+                    {project.dueDate && <span className={`inline-flex items-center gap-1 tabular-nums ${isOverdue ? 'font-medium text-rose-600' : ''}`}><CalendarDays className="h-3.5 w-3.5" />{formatDate(project.dueDate)}</span>}
+                    {project.shared && <span className="inline-flex items-center gap-1"><Share2 className="h-3.5 w-3.5" />{project.agencyName}</span>}
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
-                    {project.startDate && <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" />Inicio {formatDate(project.startDate)}</span>}
-                    {project.dueDate && <span className={`inline-flex items-center gap-1 ${isOverdue ? 'font-semibold text-rose-600' : ''}`}><CalendarDays className="h-3 w-3" />Entrega {formatDate(project.dueDate)}</span>}
-                  </div>
-                  <div className="mt-auto pt-4">
-                    {project.budget !== null && project.budget > 0 && <div className="mb-2 flex items-center justify-between text-[10px]"><span className="inline-flex items-center gap-1 text-slate-400"><Wallet className="h-3 w-3" />Presupuesto</span><span className="font-semibold text-slate-700">{formatMoney(project.budget, project.currency)}</span></div>}
-                    <div className="flex items-center gap-2">
-                      <div className="flex-1"><Progress value={project.progress} color={project.color} /></div>
-                      <span className="text-[10px] font-bold text-slate-500">{project.progress}%</span>
+                  {(isOverdue || project.overdueTasks > 0) && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {isOverdue && <Pill tone="rose"><AlertTriangle className="h-3 w-3" />{dueIn !== null && dueIn < 0 ? `${Math.abs(dueIn)} d tarde` : 'Vence hoy'}</Pill>}
+                      {project.overdueTasks > 0 && <Pill tone="rose">{project.overdueTasks} {project.overdueTasks === 1 ? 'tarea vencida' : 'tareas vencidas'}</Pill>}
                     </div>
+                  )}
+                  <div className="mt-auto space-y-2 pt-4">
+                    {project.budget !== null && project.budget > 0 && <div className="flex items-center justify-between text-xs"><span className="inline-flex items-center gap-1 text-slate-500"><Wallet className="h-3.5 w-3.5" />Presupuesto</span><span className="font-medium tabular-nums text-slate-900">{formatMoney(project.budget, project.currency)}</span></div>}
+                    {bar(project)}
                   </div>
-                </Card>
-              </Link>
-            );
-          })}
-        </div>
-      ) : (
-        <>
-          <Card className="hidden overflow-hidden md:block">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-600">
-                <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-medium text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">Proyecto</th>
-                    <th className="px-4 py-3">Cliente</th>
-                    <th className="px-4 py-3">Estado</th>
-                    <th className="px-4 py-3">Progreso</th>
-                    <th className="px-4 py-3 text-right">Tareas</th>
-                    <th className="px-4 py-3 text-right">Equipo</th>
-                    <th className="px-4 py-3">Entrega</th>
-                    <th className="px-4 py-3 text-right">Presupuesto</th>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-y border-slate-100 text-xs font-medium text-slate-500">
+                    <th scope="col" className="px-5 py-2.5 font-medium">Proyecto</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Cliente</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Estado</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Progreso</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-medium">Tareas</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-medium">Equipo</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Entrega</th>
+                    <th scope="col" className="px-5 py-2.5 text-right font-medium">Presupuesto</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -355,66 +335,74 @@ export function ProjectsPage() {
                     const { isOverdue } = projectMeta(project);
                     return (
                       <tr key={project.id} className="transition hover:bg-slate-50/60">
-                        <td className="min-w-[220px] px-4 py-3">
-                          <Link to={`/projects/${project.id}`} className="inline-flex items-center gap-2 font-semibold text-slate-800 hover:text-brand-700">
-                            <span className="h-2.5 w-2.5 flex-shrink-0 rounded-full" style={{ backgroundColor: project.color }} />
-                            <span className="max-w-[220px] truncate">{project.name}</span>
+                        <td className="min-w-[240px] px-5 py-3.5">
+                          <Link to={`/projects/${project.id}`} className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25">
+                            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: project.color }} aria-hidden="true" />
+                            <span className="min-w-0">
+                              <span className="block max-w-[260px] truncate font-medium text-slate-900 hover:text-brand-700">{project.name}</span>
+                              <span className="block truncate text-xs text-slate-500">{project.category || 'General'}{project.shared ? ` · ${project.agencyName}` : ''}</span>
+                            </span>
                           </Link>
-                          <div className="mt-0.5 text-[10px] text-slate-400">{project.category || 'General'} · {project.agencyName}{project.shared ? ' · Compartido' : ''}</div>
                         </td>
-                        <td className="max-w-[180px] truncate px-4 py-3">{project.clientName || <span className="text-slate-300">—</span>}</td>
-                        <td className="whitespace-nowrap px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${project.status === 'activo' ? 'bg-emerald-50 text-emerald-700' : project.status === 'completado' ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>{STATUS_LABELS[project.status] ?? project.status}</span></td>
-                        <td className="whitespace-nowrap px-4 py-3"><div className="flex items-center gap-2"><div className="w-20"><Progress value={project.progress} color={project.color} /></div><span className="text-[10px] font-bold text-slate-500">{project.progress}%</span></div></td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right">{project.tasks}{project.overdueTasks > 0 && <div className="text-[9px] font-semibold text-rose-600">{project.overdueTasks} vencidas</div>}</td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right">{project.members}</td>
-                        <td className="whitespace-nowrap px-4 py-3">{project.dueDate ? <span className={isOverdue ? 'font-semibold text-rose-600' : 'text-slate-500'}>{formatDate(project.dueDate)}</span> : <span className="text-slate-300">—</span>}</td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-slate-800">{project.budget !== null && project.budget > 0 ? formatMoney(project.budget, project.currency) : <span className="text-slate-300">—</span>}</td>
+                        <td className="max-w-[180px] truncate px-4 py-3.5 text-slate-600">{project.clientName || <span className="text-slate-300">—</span>}</td>
+                        <td className="whitespace-nowrap px-4 py-3.5">{statusPill(project)}</td>
+                        <td className="whitespace-nowrap px-4 py-3.5">{bar(project, 'w-32')}</td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-600">{project.tasks}{project.overdueTasks > 0 && <span className="block text-xs font-medium text-rose-600">{project.overdueTasks} vencidas</span>}</td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-600">{project.members}</td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-xs tabular-nums">{project.dueDate ? <span className={isOverdue ? 'font-medium text-rose-600' : 'text-slate-500'}>{formatDate(project.dueDate)}</span> : <span className="text-slate-300">—</span>}</td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-right font-medium tabular-nums text-slate-900">{project.budget !== null && project.budget > 0 ? formatMoney(project.budget, project.currency) : <span className="font-normal text-slate-300">—</span>}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
-          </Card>
 
-          <div className="space-y-3 md:hidden">
-            {projects.map((project) => {
-              const { isOverdue } = projectMeta(project);
-              return (
-                <Link key={project.id} to={`/projects/${project.id}`}>
-                  <Card className="space-y-2.5 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-900">{project.name}</p>
-                        <p className="truncate text-[11px] text-slate-500">{project.clientName || 'Sin cliente'}{project.shared ? ` · ${project.agencyName}` : ''}</p>
+            <ul className="divide-y divide-slate-100 border-t border-slate-100 md:hidden">
+              {projects.map((project) => {
+                const { isOverdue } = projectMeta(project);
+                return (
+                  <li key={project.id}>
+                    <Link to={`/projects/${project.id}`} className="block space-y-2.5 px-5 py-4 transition hover:bg-slate-50/60">
+                      <div className="flex items-start gap-3">
+                        <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: project.color }} aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-slate-900">{project.name}</p>
+                          <p className="truncate text-xs text-slate-500">{project.clientName || 'Sin cliente'}{project.shared ? ` · ${project.agencyName}` : ''}</p>
+                        </div>
+                        {statusPill(project)}
                       </div>
-                      <span className={`flex-shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${project.status === 'activo' ? 'bg-emerald-50 text-emerald-700' : project.status === 'completado' ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>{STATUS_LABELS[project.status] ?? project.status}</span>
-                    </div>
-                    <div className="flex items-center gap-2"><div className="flex-1"><Progress value={project.progress} color={project.color} /></div><span className="text-[10px] font-bold text-slate-500">{project.progress}%</span><span className="text-[10px] text-slate-400">{project.tasks} tareas</span></div>
-                    <div className="flex items-center justify-between text-[10px] text-slate-400"><span>{project.dueDate ? `Entrega ${formatDate(project.dueDate)}` : 'Sin fecha de entrega'}</span>{isOverdue && <span className="font-semibold text-rose-600">Vencido</span>}</div>
-                  </Card>
-                </Link>
-              );
-            })}
-          </div>
-        </>
-      )}
+                      <div className="pl-5">{bar(project)}</div>
+                      <div className="flex items-center justify-between pl-5 text-xs text-slate-500">
+                        <span className="tabular-nums">{project.dueDate ? `Entrega ${formatDate(project.dueDate)}` : 'Sin fecha de entrega'} · {project.tasks} tareas</span>
+                        {isOverdue && <span className="font-medium text-rose-600">Vencido</span>}
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </CleanCard>
 
       {createOpen && canCreate && (
-        <Modal open onClose={closeCreate} panelClassName="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-100 bg-white shadow-2xl">
-          <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-6 py-4">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-600"><FolderKanban className="h-4 w-4" /></div>
-              <div>
-                <h3 className="text-base font-semibold text-slate-800">Nuevo proyecto</h3>
-                <p className="text-[11px] text-slate-400">Datos generales, fechas, presupuesto y equipo</p>
-              </div>
-            </div>
-            <button type="button" onClick={closeCreate} className="rounded-lg p-1 text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
-          </div>
-
+        <CleanModal
+          open
+          onClose={() => void closeCreate()}
+          icon={<FolderKanban className="h-4 w-4" />}
+          title="Nuevo proyecto"
+          description="Datos generales, fechas, presupuesto y equipo"
+          footer={(
+            <>
+              <CleanButton variant="ghost" onClick={() => void closeCreate()}>Cancelar</CleanButton>
+              <CleanButton type="submit" form="new-project-form" disabled={createProject.isPending}>{createProject.isPending ? 'Creando…' : 'Crear proyecto'}</CleanButton>
+            </>
+          )}
+        >
           <form
-            className="space-y-4 p-6"
+            id="new-project-form"
+            className="space-y-6"
             onChange={() => setDirty(true)}
             onSubmit={(event) => {
               event.preventDefault();
@@ -425,7 +413,7 @@ export function ProjectsPage() {
                 client_name: String(form.get('client_name') ?? '').trim(),
                 description: String(form.get('description') ?? '').trim(),
                 category: String(form.get('category') ?? '').trim(),
-                status: String(form.get('status') ?? 'activo'),
+                status: newStatus,
                 color: String(form.get('color') ?? '#0E66FF'),
                 start_date: String(form.get('start_date') ?? ''),
                 deadline: String(form.get('deadline') ?? ''),
@@ -450,100 +438,101 @@ export function ProjectsPage() {
           >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Nombre del proyecto *</label>
-                <Input name="name" required maxLength={150} placeholder="Ej: Rediseño web corporativo" className="px-3.5 py-2.5 text-sm" />
+                <FieldLabel htmlFor="new-project-name">Nombre del proyecto *</FieldLabel>
+                <CleanInput id="new-project-name" name="name" required maxLength={150} placeholder="Ej: Rediseño web corporativo" data-autofocus />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Cliente</label>
-                <Input name="client_name" list="project-clients" maxLength={150} placeholder="Elige un cliente o escribe uno nuevo" className="px-3.5 py-2.5 text-sm" />
+                <FieldLabel htmlFor="new-project-client">Cliente</FieldLabel>
+                <CleanInput id="new-project-client" name="client_name" list="project-clients" maxLength={150} placeholder="Elige o escribe uno nuevo" />
                 <datalist id="project-clients">{(data?.clients ?? []).map((client) => <option key={client} value={client} />)}</datalist>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Categoría</label>
-                <Input name="category" list="project-categories" placeholder="Ej: Desarrollo Web" className="px-3.5 py-2.5 text-sm" />
+                <FieldLabel htmlFor="new-project-category">Categoría</FieldLabel>
+                <CleanInput id="new-project-category" name="category" list="project-categories" placeholder="Ej: Desarrollo web" />
                 <datalist id="project-categories">{(data?.categories ?? []).map((category) => <option key={category} value={category} />)}</datalist>
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Descripción</label>
-                <textarea name="description" rows={3} maxLength={5000} placeholder="Objetivo, alcance o notas iniciales…" className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
+                <FieldLabel htmlFor="new-project-description">Descripción</FieldLabel>
+                <textarea id="new-project-description" name="description" rows={3} maxLength={5000} placeholder="Objetivo, alcance o notas iniciales…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
+              </div>
+              <div className="sm:col-span-2">
+                <FieldLabel>Estado</FieldLabel>
+                <Segmented
+                  label="Estado del proyecto"
+                  value={newStatus}
+                  onChange={(value) => { setNewStatus(value); setDirty(true); }}
+                  options={[{ key: 'activo', label: 'Activo' }, { key: 'en_espera', label: 'En espera' }, { key: 'completado', label: 'Completado' }]}
+                  className="w-full sm:w-auto"
+                />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Estado</label>
-                <Select name="status" defaultValue="activo" className="w-full px-3.5 py-2.5 text-sm">
-                  <option value="activo">Activo</option>
-                  <option value="en_espera">En espera</option>
-                  <option value="completado">Completado</option>
-                </Select>
+                <FieldLabel htmlFor="new-project-start">Fecha de inicio</FieldLabel>
+                <CleanInput id="new-project-start" name="start_date" type="date" defaultValue={todayIso()} />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Color</label>
-                <input name="color" type="color" defaultValue="#0E66FF" className="h-[42px] w-full cursor-pointer rounded-xl border border-slate-200 bg-white p-1" />
+                <FieldLabel htmlFor="new-project-deadline">Fecha de entrega</FieldLabel>
+                <CleanInput id="new-project-deadline" name="deadline" type="date" />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Fecha de inicio</label>
-                <Input name="start_date" type="date" defaultValue={todayIso()} className="px-3.5 py-2.5 text-sm" />
+                <FieldLabel htmlFor="new-project-budget">Presupuesto</FieldLabel>
+                <div className="flex gap-2">
+                  <CleanInput id="new-project-budget" name="budget" type="number" min="0" step="0.01" inputMode="decimal" defaultValue="0" className="tabular-nums" />
+                  <Select name="currency" defaultValue="USD" aria-label="Moneda" className="h-9 w-24 rounded-xl font-mono text-sm">
+                    {CURRENCIES.map((currency) => <option key={currency} value={currency}>{currency}</option>)}
+                  </Select>
+                </div>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Fecha de entrega</label>
-                <Input name="deadline" type="date" className="px-3.5 py-2.5 text-sm" />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Presupuesto</label>
-                <Input name="budget" type="number" min="0" step="0.01" inputMode="decimal" defaultValue="0" className="px-3.5 py-2.5 text-sm font-semibold" />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Moneda</label>
-                <Select name="currency" defaultValue="USD" className="w-full px-3.5 py-2.5 font-mono text-sm">
-                  {CURRENCIES.map((currency) => <option key={currency} value={currency}>{currency}</option>)}
-                </Select>
+                <FieldLabel htmlFor="new-project-color">Color</FieldLabel>
+                <input id="new-project-color" name="color" type="color" defaultValue="#0E66FF" className="h-9 w-full cursor-pointer rounded-xl border border-slate-200 bg-white p-1" />
               </div>
             </div>
 
             <div>
-              <div className="mb-2 flex items-center justify-between">
-                <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700"><Users className="h-3.5 w-3.5" /> Equipo del proyecto</label>
-                <span className="text-[10px] text-slate-400">Tú quedarás como Project Manager</span>
-              </div>
-              <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/50 p-2">
-                {(data?.team ?? []).length === 0 && <p className="px-2 py-3 text-center text-[11px] text-slate-400">No hay usuarios disponibles.</p>}
+              <FieldLabel hint="Tú quedarás como project manager">Equipo del proyecto</FieldLabel>
+              <div className="max-h-60 space-y-0.5 overflow-y-auto rounded-2xl border border-slate-200/70 p-1.5">
+                {(data?.team ?? []).length === 0 && <p className="px-3 py-4 text-center text-xs text-slate-500">No hay usuarios disponibles.</p>}
                 {(data?.team ?? []).map((member) => {
                   const selected = team[member.id] !== undefined;
+                  const role = team[member.id] ?? 'colaborador';
                   return (
-                    <div key={member.id} className={`flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 transition ${selected ? 'bg-white shadow-2xs' : 'hover:bg-white/70'}`}>
-                      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-                        <input
-                          type="checkbox"
+                    <div key={member.id} className="flex items-center gap-2 pr-2">
+                      <div className="min-w-0 flex-1">
+                        <CheckRow
                           checked={selected}
-                          onChange={() => setTeam((current) => {
-                            const next = { ...current };
-                            if (next[member.id] !== undefined) delete next[member.id];
-                            else next[member.id] = member.role === 'cliente' ? 'cliente' : 'colaborador';
-                            return next;
-                          })}
-                          className="h-3.5 w-3.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                          onChange={() => {
+                            setDirty(true);
+                            setTeam((current) => {
+                              const next = { ...current };
+                              if (next[member.id] !== undefined) delete next[member.id];
+                              else next[member.id] = member.role === 'cliente' ? 'cliente' : 'colaborador';
+                              return next;
+                            });
+                          }}
+                          title={member.name}
+                          detail={member.email}
                         />
-                        <span className="min-w-0">
-                          <span className="block truncate text-[11px] font-semibold text-slate-700">{member.name}</span>
-                          <span className="block truncate text-[10px] text-slate-400">{member.email}</span>
-                        </span>
-                      </label>
-                      <Select value={team[member.id] ?? 'colaborador'} disabled={!selected} onChange={(event) => setTeam((current) => ({ ...current, [member.id]: event.target.value }))} className="w-[140px] px-2 py-1 text-[10px] disabled:opacity-40">
-                        {MEMBER_ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
-                      </Select>
+                      </div>
+                      {selected && (
+                        <PillSelect
+                          tone={role === 'project_manager' ? 'brand' : role === 'cliente' ? 'amber' : 'emerald'}
+                          value={role}
+                          aria-label={`Rol de ${member.name}`}
+                          onChange={(event) => { setDirty(true); setTeam((current) => ({ ...current, [member.id]: event.target.value })); }}
+                        >
+                          {MEMBER_ROLES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                        </PillSelect>
+                      )}
                     </div>
                   );
                 })}
               </div>
+              <p className="mt-1.5 text-xs text-slate-500">{Object.keys(team).length === 0 ? 'Nadie seleccionado todavía.' : `${Object.keys(team).length} ${Object.keys(team).length === 1 ? 'persona seleccionada' : 'personas seleccionadas'}`}</p>
             </div>
 
             {(formError || createProject.isError) && <ErrorState message={formError || (createProject.error instanceof Error ? createProject.error.message : 'No se pudo crear el proyecto.')} />}
-
-            <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
-              <button type="button" onClick={closeCreate} className="rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100">Cancelar</button>
-              <LoadingButton type="submit" pending={createProject.isPending} pendingLabel="Creando…" className="rounded-xl bg-brand-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-brand-500/25 transition hover:bg-brand-700 disabled:opacity-60">Crear proyecto</LoadingButton>
-            </div>
           </form>
-        </Modal>
+        </CleanModal>
       )}
     </div>
   );

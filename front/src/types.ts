@@ -135,6 +135,7 @@ export interface Task {
   agencyName?: string;
   assignee: string | null;
   assignedUserId?: number | null;
+  assignees?: Array<{ id: number; name: string }>;
   sortOrder?: number;
   parentTaskId?: number | null;
   editable?: boolean;
@@ -191,6 +192,7 @@ export interface ProjectDetail {
     startDate: string | null;
     assignee: string | null;
     assignedUserId: number | null;
+    assignees?: Array<{ id: number; name: string }>;
     commentsCount: number;
     sortOrder?: number;
   }>;

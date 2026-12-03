@@ -2,18 +2,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, Ban, ChevronDown, Download, ExternalLink, Eye, FileText, History, Link2, MessageSquare, Plus, RotateCcw, Trash2, UploadCloud, XCircle } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { useConfirm, useToast } from '../../../components/feedback';
-import { Card, ErrorState, Input, Skeleton } from '../../../components/ui';
+import { ErrorState, Skeleton } from '../../../components/ui';
+import { CleanCard as Card, CleanInput as Input } from '../../../components/clean';
 import { apiGet, apiPost, apiUploadRoot } from '../../../lib/api';
 import type { ApprovalRequest, ApprovalsData } from '../../../types';
 import { errorMessage, FieldLabel, formatBytes, formatDateTime, ModalActions, ModalShell, useProject } from './shared';
+import { CleanButton, cleanButtonClass, Segmented } from '../../../components/clean';
 
 const MAX_SIZE = 50 * 1024 * 1024;
 
 export const APPROVAL_STATUS: Record<ApprovalRequest['status'], { label: string; className: string }> = {
-  pending: { label: 'Pendiente de aprobación', className: 'bg-amber-50 text-amber-700 ring-amber-200/70' },
-  approved: { label: 'Aprobado', className: 'bg-emerald-50 text-emerald-700 ring-emerald-200/70' },
-  changes_requested: { label: 'Cambios solicitados', className: 'bg-rose-50 text-rose-700 ring-rose-200/70' },
-  cancelled: { label: 'Cancelado', className: 'bg-slate-100 text-slate-500 ring-slate-200/70' },
+  pending: { label: 'Pendiente de aprobación', className: 'bg-amber-50 text-amber-700' },
+  approved: { label: 'Aprobado', className: 'bg-emerald-50 text-emerald-700' },
+  changes_requested: { label: 'Cambios solicitados', className: 'bg-rose-50 text-rose-700' },
+  cancelled: { label: 'Cancelado', className: 'bg-slate-100 text-slate-500' },
 };
 
 const EVENT_LABEL: Record<string, string> = {
@@ -51,12 +53,9 @@ export function ApprovalsTab() {
           <p className="text-xs text-slate-500">{data.isClient || preview ? 'Revisa cada entregable y apruébalo o indica qué cambios necesitas.' : 'Envía entregables al cliente y guarda constancia de su aprobación, versión por versión.'}</p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex items-center rounded-xl bg-slate-100 p-0.5 text-xs font-semibold">
-            <button type="button" onClick={() => setFilter('open')} className={`rounded-lg px-2.5 py-1.5 ${filter === 'open' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}`}>En curso</button>
-            <button type="button" onClick={() => setFilter('all')} className={`rounded-lg px-2.5 py-1.5 ${filter === 'all' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}`}>Todas ({data.requests.length})</button>
-          </div>
+          <Segmented label="Filtrar aprobaciones" value={filter} onChange={setFilter} options={[{ key: 'open', label: 'En curso' }, { key: 'all', label: `Todas (${data.requests.length})` }]} />
           {canPublish && (
-            <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-xs hover:bg-brand-700"><Plus className="h-4 w-4" />Solicitar aprobación</button>
+            <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Plus className="h-4 w-4" />Solicitar aprobación</button>
           )}
         </div>
       </div>
@@ -105,10 +104,10 @@ function ApprovalCard({ request, data }: { request: ApprovalRequest; data: Appro
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="truncate text-sm font-semibold text-slate-900">{request.title}</p>
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${status.className}`}>{status.label}</span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">v{request.currentVersion}</span>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${status.className}`}>{status.label}</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">v{request.currentVersion}</span>
           </div>
-          <p className="mt-0.5 text-[11px] text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-500">
             {[request.createdBy && `Enviado por ${request.createdBy}`, request.dueDate && `Fecha límite ${request.dueDate}`, request.task && `Tarea: ${request.task.title}`, request.decidedAt && request.status === 'approved' && `Aprobado ${formatDateTime(request.decidedAt)}${request.decidedBy ? ` por ${request.decidedBy}` : ''}`].filter(Boolean).join(' · ')}
           </p>
         </div>
@@ -122,10 +121,10 @@ function ApprovalCard({ request, data }: { request: ApprovalRequest; data: Appro
           {current && <VersionBlock version={current} highlight />}
 
           {canDecide && !deciding && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 p-3">
               <p className="mr-auto text-xs font-medium text-amber-800">{data.canDecide ? `¿Apruebas la versión ${request.currentVersion}?` : 'Registrar la decisión del cliente (por correo, reunión, llamada…)'}</p>
-              <button type="button" onClick={() => setDeciding('approved')} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"><BadgeCheck className="h-3.5 w-3.5" />Aprobar</button>
-              <button type="button" onClick={() => setDeciding('changes_requested')} className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"><XCircle className="h-3.5 w-3.5" />Pedir cambios</button>
+              <CleanButton size="sm" icon={<BadgeCheck className="h-3.5 w-3.5" />} onClick={() => setDeciding('approved')}>Aprobar</CleanButton>
+              <CleanButton variant="secondary" size="sm" icon={<XCircle className="h-3.5 w-3.5" />} onClick={() => setDeciding('changes_requested')}>Pedir cambios</CleanButton>
             </div>
           )}
 
@@ -152,9 +151,9 @@ function ApprovalCard({ request, data }: { request: ApprovalRequest; data: Appro
                 placeholder={deciding === 'approved' ? (data.canDecide ? 'Todo correcto, adelante.' : 'Ej: aprobado por correo de Ana el 03/12') : 'Describe los ajustes que necesitas…'}
                 className={textareaClass}
               />
-              {deciding === 'approved' && data.canDecide && <p className="text-[11px] text-slate-500">Al aprobar quedará registrado con tu nombre, la fecha y la versión {request.currentVersion}.</p>}
+              {deciding === 'approved' && data.canDecide && <p className="text-xs text-slate-500">Al aprobar quedará registrado con tu nombre, la fecha y la versión {request.currentVersion}.</p>}
               <ModalActions onCancel={() => setDeciding(null)}>
-                <button type="submit" disabled={action.isPending} className={`rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 ${deciding === 'approved' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}`}>
+                <button type="submit" disabled={action.isPending} className={cleanButtonClass('primary', 'sm')}>
                   {action.isPending ? 'Enviando…' : deciding === 'approved' ? 'Confirmar aprobación' : 'Enviar cambios'}
                 </button>
               </ModalActions>
@@ -162,15 +161,15 @@ function ApprovalCard({ request, data }: { request: ApprovalRequest; data: Appro
           )}
 
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><History className="h-3.5 w-3.5" />Historial</p>
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-500"><History className="h-3.5 w-3.5" />Historial</p>
             <ol className="space-y-2 border-l border-slate-200 pl-4">
               {request.events.map((event) => (
                 <li key={event.id} className="relative text-xs">
                   <span className={`absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full ring-2 ring-white ${event.action === 'approved' ? 'bg-emerald-500' : event.action === 'changes_requested' ? 'bg-rose-500' : event.action === 'submitted' ? 'bg-brand-500' : 'bg-slate-300'}`} />
                   <span className="font-semibold text-slate-800">{event.user ?? 'Usuario eliminado'}</span>{' '}
                   <span className="text-slate-600">{EVENT_LABEL[event.action] ?? event.action}{event.action !== 'cancelled' ? ` ${event.version}` : ''}</span>
-                  {event.onBehalf && <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] font-semibold text-slate-500">en nombre del cliente</span>}
-                  <span className="ml-1 text-[10px] text-slate-400">{formatDateTime(event.createdAt)}</span>
+                  {event.onBehalf && <span className="ml-1 rounded bg-slate-100 px-1 text-xs font-semibold text-slate-500">en nombre del cliente</span>}
+                  <span className="ml-1 text-xs text-slate-500">{formatDateTime(event.createdAt)}</span>
                   {event.comment && <p className="mt-0.5 whitespace-pre-wrap rounded-lg bg-slate-50 px-2 py-1 text-slate-600">{event.comment}</p>}
                 </li>
               ))}
@@ -190,23 +189,23 @@ function ApprovalCard({ request, data }: { request: ApprovalRequest; data: Appro
               className={`flex gap-2 ${deciding ? 'hidden' : ''}`}
             >
               <Input value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Escribe un comentario…" maxLength={5000} />
-              <button type="submit" disabled={action.isPending || comment.trim() === ''} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"><MessageSquare className="h-3.5 w-3.5" />Comentar</button>
+              <button type="submit" disabled={action.isPending || comment.trim() === ''} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25"><MessageSquare className="h-3.5 w-3.5" />Comentar</button>
             </form>
           )}
 
           {canPublish && (
             <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
               {request.status !== 'cancelled' && request.status !== 'approved' && (
-                <button type="button" onClick={() => setNewVersion(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700"><UploadCloud className="h-3.5 w-3.5" />Subir nueva versión</button>
+                <button type="button" onClick={() => setNewVersion(true)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><UploadCloud className="h-3.5 w-3.5" />Subir nueva versión</button>
               )}
               {request.status === 'approved' && (
-                <button type="button" onClick={() => setNewVersion(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"><RotateCcw className="h-3.5 w-3.5" />Reabrir con nueva versión</button>
+                <button type="button" onClick={() => setNewVersion(true)} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25"><RotateCcw className="h-3.5 w-3.5" />Reabrir con nueva versión</button>
               )}
               {request.status !== 'cancelled' && (
-                <button type="button" onClick={async () => { if (await confirm({ title: 'Cancelar solicitud', description: 'El cliente ya no podrá aprobarla. El historial se conserva.', confirmLabel: 'Cancelar solicitud' })) action.mutate({ action: 'cancel' }); }} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 hover:bg-slate-100"><Ban className="h-3.5 w-3.5" />Cancelar</button>
+                <button type="button" onClick={async () => { if (await confirm({ title: 'Cancelar solicitud', description: 'El cliente ya no podrá aprobarla. El historial se conserva.', confirmLabel: 'Cancelar solicitud' })) action.mutate({ action: 'cancel' }); }} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25"><Ban className="h-3.5 w-3.5" />Cancelar</button>
               )}
               {request.status !== 'approved' && (
-                <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar solicitud', description: 'Se borrarán sus versiones, archivos e historial.', confirmLabel: 'Eliminar', tone: 'danger' })) action.mutate({ action: 'delete' }); }} className="ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" />Eliminar</button>
+                <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar solicitud', description: 'Se borrarán sus versiones, archivos e historial.', confirmLabel: 'Eliminar', tone: 'danger' })) action.mutate({ action: 'delete' }); }} className="ml-auto inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-medium text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25"><Trash2 className="h-3.5 w-3.5" />Eliminar</button>
               )}
             </div>
           )}
@@ -224,13 +223,13 @@ function VersionBlock({ version, highlight }: { version: ApprovalRequest['versio
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-semibold text-slate-800">Versión {version.version} <span className="font-normal text-slate-400">· {version.user ?? '—'} · {formatDateTime(version.createdAt)}</span></p>
         <div className="flex flex-wrap items-center gap-1.5">
-          {version.previewUrl && <a href={version.previewUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"><Eye className="h-3 w-3" />Ver</a>}
-          {version.downloadUrl && <a href={version.downloadUrl} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"><Download className="h-3 w-3" />Descargar</a>}
-          {version.linkUrl && <a href={version.linkUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-brand-600 hover:bg-slate-50"><ExternalLink className="h-3 w-3" />Abrir enlace</a>}
+          {version.previewUrl && <a href={version.previewUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-7 px-2.5 text-xs"><Eye className="h-3 w-3" />Ver</a>}
+          {version.downloadUrl && <a href={version.downloadUrl} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-7 px-2.5 text-xs"><Download className="h-3 w-3" />Descargar</a>}
+          {version.linkUrl && <a href={version.linkUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white font-medium text-brand-600 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-7 px-2.5 text-xs"><ExternalLink className="h-3 w-3" />Abrir enlace</a>}
         </div>
       </div>
-      {version.fileName && <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-500"><FileText className="h-3 w-3" />{version.fileName}{version.fileSize ? ` · ${formatBytes(version.fileSize)}` : ''}</p>}
-      {version.linkUrl && <p className="mt-1 flex items-center gap-1 truncate text-[11px] text-slate-500"><Link2 className="h-3 w-3 flex-shrink-0" /><span className="truncate">{version.linkUrl}</span></p>}
+      {version.fileName && <p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><FileText className="h-3 w-3" />{version.fileName}{version.fileSize ? ` · ${formatBytes(version.fileSize)}` : ''}</p>}
+      {version.linkUrl && <p className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500"><Link2 className="h-3 w-3 flex-shrink-0" /><span className="truncate">{version.linkUrl}</span></p>}
       {version.note && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600">{version.note}</p>}
     </div>
   );
@@ -309,7 +308,7 @@ function ApprovalFormModal({ request, onClose }: { request?: ApprovalRequest; on
           </label>
         </div>
         <ModalActions onCancel={onClose}>
-          <button type="submit" disabled={save.isPending} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-brand-700 disabled:opacity-60">{save.isPending ? 'Enviando…' : request ? 'Enviar nueva versión' : 'Enviar al cliente'}</button>
+          <button type="submit" disabled={save.isPending} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">{save.isPending ? 'Enviando…' : request ? 'Enviar nueva versión' : 'Enviar al cliente'}</button>
         </ModalActions>
       </form>
     </ModalShell>

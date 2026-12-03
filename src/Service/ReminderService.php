@@ -51,21 +51,34 @@ final class ReminderService
 
         $count = 0;
         $mark = $this->db->prepare("UPDATE tasks SET reminder_sent_at = NOW() WHERE id = ?");
+        $assigneesStmt = $this->db->prepare("
+            SELECT u.id, u.agency_id FROM task_assignees ta INNER JOIN users u ON u.id = ta.user_id
+            WHERE ta.task_id = ? ORDER BY ta.position
+        ");
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $task) {
-            $userId = $task['assignee_id'] !== null ? (int)$task['assignee_id'] : (int)$task['owner_id'];
-            $agencyId = $task['assignee_id'] !== null ? (int)$task['assignee_agency_id'] : (int)$task['owner_agency_id'];
+            // Se avisa a cada responsable; sin responsables, al dueño del proyecto.
+            $assigneesStmt->execute([(int)$task['id']]);
+            $recipients = array_map(static fn(array $row): array => [(int)$row['id'], (int)$row['agency_id']], $assigneesStmt->fetchAll(PDO::FETCH_ASSOC));
+            if ($recipients === []) {
+                $recipients = $task['assignee_id'] !== null
+                    ? [[(int)$task['assignee_id'], (int)$task['assignee_agency_id']]]
+                    : [[(int)$task['owner_id'], (int)$task['owner_agency_id']]];
+            }
+            $agencyId = $recipients[0][1];
             $overdue = $task['due_date'] < date('Y-m-d');
             $title = $overdue ? 'Tarea vencida' : 'Tarea vence hoy';
 
-            $this->notifications->notifyUser(
-                $userId,
-                $agencyId,
-                'task.due',
-                $title,
-                '"' . $task['title'] . '" en ' . $task['project_name'] . ' (' . $task['due_date'] . ').',
-                '/project/' . (int)$task['project_id'],
-                true
-            );
+            foreach ($recipients as [$recipientId, $recipientAgencyId]) {
+                $this->notifications->notifyUser(
+                    $recipientId,
+                    $recipientAgencyId,
+                    'task.due',
+                    $title,
+                    '"' . $task['title'] . '" en ' . $task['project_name'] . ' (' . $task['due_date'] . ').',
+                    '/project/' . (int)$task['project_id'],
+                    true
+                );
+            }
             $this->activity->log($agencyId, null, (int)$task['project_id'], 'task.reminder', 'Recordatorio de vencimiento: "' . $task['title'] . '"');
             $mark->execute([(int)$task['id']]);
             $count++;

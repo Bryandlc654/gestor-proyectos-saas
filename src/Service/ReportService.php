@@ -245,16 +245,17 @@ final class ReportService
         $users = $stmtUsers->fetchAll(PDO::FETCH_ASSOC);
 
         $stmtStats = $this->db->prepare("
-            SELECT t.assigned_user_id,
+            SELECT ta.user_id AS assigned_user_id,
                    COUNT(*) AS total,
                    SUM(CASE WHEN t.status IN ({$doneSql}) THEN 1 ELSE 0 END) AS done,
                    SUM(CASE WHEN t.status NOT IN ({$doneSql}) AND t.due_date IS NOT NULL AND t.due_date < CURDATE() THEN 1 ELSE 0 END) AS overdue,
                    COUNT(DISTINCT t.project_id) AS projects
             FROM tasks t
             INNER JOIN projects p ON p.id = t.project_id
-            WHERE {$projectWhere} AND t.assigned_user_id IS NOT NULL
+            INNER JOIN task_assignees ta ON ta.task_id = t.id
+            WHERE {$projectWhere}
               AND DATE(t.created_at) BETWEEN ? AND ?
-            GROUP BY t.assigned_user_id
+            GROUP BY ta.user_id
         ");
         $stmtStats->execute(array_merge($projectParams, [$filters['from'], $filters['to']]));
         $stats = [];

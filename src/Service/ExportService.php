@@ -41,9 +41,9 @@ final class ExportService
         }
         $assigned = (string)($filters['assigned_to'] ?? '');
         if ($assigned === 'sin_asignar') {
-            $where[] = 't.assigned_user_id IS NULL';
+            $where[] = 'NOT EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = t.id)';
         } elseif ($assigned !== '' && ctype_digit($assigned)) {
-            $where[] = 't.assigned_user_id = ?';
+            $where[] = 'EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = t.id AND ta.user_id = ?)';
             $params[] = (int)$assigned;
         }
         $search = trim((string)($filters['search'] ?? ''));
@@ -55,7 +55,13 @@ final class ExportService
         }
 
         $stmt = $this->db->prepare("
-            SELECT t.title, p.name AS project_name, COALESCE(au.name, t.assigned_to) AS assignee,
+            SELECT t.title, p.name AS project_name,
+                   COALESCE(
+                       (SELECT GROUP_CONCAT(u2.name ORDER BY ta2.position SEPARATOR ', ')
+                        FROM task_assignees ta2 INNER JOIN users u2 ON u2.id = ta2.user_id
+                        WHERE ta2.task_id = t.id),
+                       au.name, t.assigned_to
+                   ) AS assignee,
                    t.priority, t.status, t.due_date, t.created_at
             FROM tasks t
             INNER JOIN projects p ON p.id = t.project_id

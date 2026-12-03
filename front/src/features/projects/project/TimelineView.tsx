@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarRange, Camera, Check, CornerDownRight, Diamond, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { LoadingButton, useConfirm, useToast } from '../../../components/feedback';
-import { Card, Input, Select } from '../../../components/ui';
+import { Select } from '../../../components/ui';
+import { CleanCard as Card, CleanInput as Input } from '../../../components/clean';
 import { apiGet, apiPost } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
 import type { BaselinesData, ProjectInsightsData } from '../../../types';
@@ -286,23 +287,23 @@ export function TimelineView({ visibleIds }: { visibleIds: Set<number> | null })
 
           {baselines.length > 0 && (
             <>
-              <Select aria-label="Línea base" value={selectedBaseline?.id ?? ''} onChange={(event) => setBaselineId(Number(event.target.value) || null)} className="max-w-[200px] rounded-lg px-2.5 py-1.5 text-[11px]">
+              <Select aria-label="Línea base" value={selectedBaseline?.id ?? ''} onChange={(event) => setBaselineId(Number(event.target.value) || null)} className="max-w-[200px] rounded-lg px-2.5 text-[11px] h-8">
                 {baselines.map((baseline) => <option key={baseline.id} value={baseline.id}>{baseline.name}</option>)}
               </Select>
               {canManage && selectedBaseline && (
-                <button type="button" disabled={deleteBaseline.isPending} onClick={async () => { if (await confirm({ title: 'Eliminar línea base', description: selectedBaseline.name, confirmLabel: 'Eliminar', tone: 'danger' })) deleteBaseline.mutate(selectedBaseline.id); }} className="rounded-lg border border-slate-200 p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600" title="Eliminar línea base"><Trash2 className="h-3.5 w-3.5" /></button>
+                <button type="button" disabled={deleteBaseline.isPending} onClick={async () => { if (await confirm({ title: 'Eliminar línea base', description: selectedBaseline.name, confirmLabel: 'Eliminar', tone: 'danger' })) deleteBaseline.mutate(selectedBaseline.id); }} className="rounded-full border border-slate-200 p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600" title="Eliminar línea base"><Trash2 className="h-3.5 w-3.5" /></button>
               )}
             </>
           )}
 
           {canManage && (
             <form onSubmit={submitBaseline} className="inline-flex items-center gap-1.5">
-              <Input name="name" maxLength={120} placeholder="Nombre de la línea base" className="w-40 rounded-lg px-2.5 py-1.5 text-[11px]" />
-              <LoadingButton type="submit" pending={saveBaseline.isPending} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"><Camera className="h-3.5 w-3.5" />Guardar línea base</LoadingButton>
+              <Input name="name" maxLength={120} placeholder="Nombre de la línea base" className="w-40 h-8 text-xs" />
+              <LoadingButton type="submit" pending={saveBaseline.isPending} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-7 px-2.5 text-[11px]"><Camera className="h-3.5 w-3.5" />Guardar línea base</LoadingButton>
             </form>
           )}
 
-          {perms.manageMilestones && !adding && <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"><Plus className="h-3.5 w-3.5" />Nuevo hito</button>}
+          {perms.manageMilestones && !adding && <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-7 px-2.5 text-[11px]"><Plus className="h-3.5 w-3.5" />Nuevo hito</button>}
         </div>
       </div>
 
@@ -320,7 +321,7 @@ export function TimelineView({ visibleIds }: { visibleIds: Set<number> | null })
           <Diamond className="h-4 w-4 fill-brand-500 text-brand-500" />
           <Input name="title" required maxLength={150} autoFocus placeholder="Ej: Entrega del diseño al cliente" className="max-w-xs flex-1" />
           <Input name="due_date" type="date" required defaultValue={today} className="w-40" />
-          <button type="submit" disabled={milestoneCreate.isPending} className="rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60">Crear hito</button>
+          <button type="submit" disabled={milestoneCreate.isPending} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Crear hito</button>
           <button type="button" onClick={() => setAdding(false)} className="rounded-xl px-3 py-2 text-xs text-slate-500 hover:bg-slate-100">Cancelar</button>
         </form>
       )}
@@ -330,7 +331,7 @@ export function TimelineView({ visibleIds }: { visibleIds: Set<number> | null })
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><CalendarRange className="h-6 w-6" /></div>
           <h3 className="text-sm font-semibold text-slate-800">{visibleIds ? 'Ninguna tarea con fechas coincide con los filtros' : 'No hay tareas con fechas'}</h3>
           <p className="mb-4 mt-1 text-xs text-slate-500">Añade fecha de inicio y vencimiento a las tareas para verlas en el cronograma.</p>
-          {perms.editTasks && <button type="button" onClick={openNewTask} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-700"><Plus className="h-3.5 w-3.5" />Nueva tarea</button>}
+          {perms.editTasks && <button type="button" onClick={openNewTask} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Plus className="h-3.5 w-3.5" />Nueva tarea</button>}
         </Card>
       ) : (
         <>
@@ -340,7 +341,7 @@ export function TimelineView({ visibleIds }: { visibleIds: Set<number> | null })
                 {/* Columna izquierda */}
                 <div className="sticky left-0 z-20 flex-shrink-0 border-r border-slate-200 bg-white" style={{ width: LABEL_WIDTH }}>
                   <div className="flex items-end border-b border-slate-200 bg-slate-50/80 px-3 pb-2" style={{ height: MONTH_ROW + SCALE_ROW }}>
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Tarea</span>
+                    <span className="text-[11px] font-medium text-slate-400">Tarea</span>
                   </div>
                   {milestones.length > 0 && <div className="flex h-10 items-center border-b border-slate-100 px-3 text-[11px] font-semibold text-slate-600">Hitos del proyecto</div>}
                   {tasks.map((task) => (
@@ -349,8 +350,8 @@ export function TimelineView({ visibleIds }: { visibleIds: Set<number> | null })
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <button type="button" onClick={() => openTask(task.id)} className="truncate text-left text-[11px] font-semibold text-slate-800 transition hover:text-brand-600" title={task.title}>{task.title}</button>
-                          {task.critical ? <span className="flex-shrink-0 rounded border border-rose-200 bg-rose-50 px-1 py-0.5 text-[9px] font-semibold text-rose-600">Crítica</span>
-                            : (task.slack ?? 0) > 0 ? <span className="flex-shrink-0 text-[9px] text-slate-400" title="Holgura: días que puede retrasarse sin mover el final del proyecto">+{task.slack}d</span> : null}
+                          {task.critical ? <span className="flex-shrink-0 rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">Crítica</span>
+                            : (task.slack ?? 0) > 0 ? <span className="flex-shrink-0 text-[10px] text-slate-400" title="Holgura: días que puede retrasarse sin mover el final del proyecto">+{task.slack}d</span> : null}
                           {task.isMilestone && <Diamond className="h-2.5 w-2.5 flex-shrink-0 fill-amber-500 text-amber-500" />}
                         </div>
                         <p className="mt-0.5 truncate text-[10px] text-slate-400">{shortDate(task.start)} → {shortDate(task.due)}{task.assignee ? ` · ${task.assignee}` : ''}</p>
@@ -367,7 +368,7 @@ export function TimelineView({ visibleIds }: { visibleIds: Set<number> | null })
                   <div className="flex border-b border-slate-200 bg-white" style={{ height: SCALE_ROW }}>
                     {scale.map((cell) => (
                       <div key={cell.key} className={`flex flex-col items-center justify-center overflow-hidden border-r border-slate-100 ${cell.weekend ? 'bg-slate-50/70' : ''} ${cell.today ? 'bg-brand-50' : ''}`} style={{ width: cell.width }}>
-                        <span className={`whitespace-nowrap text-[9px] font-semibold ${cell.today ? 'text-brand-700' : 'text-slate-500'}`}>{cell.top}</span>
+                        <span className={`whitespace-nowrap text-[10px] font-semibold ${cell.today ? 'text-brand-700' : 'text-slate-500'}`}>{cell.top}</span>
                         <span className="whitespace-nowrap text-[8px] text-slate-400">{cell.bottom}</span>
                       </div>
                     ))}
@@ -430,7 +431,7 @@ export function TimelineView({ visibleIds }: { visibleIds: Set<number> | null })
 
                     {todayInRange && (
                       <div className="pointer-events-none absolute bottom-0 top-0 z-10 w-px bg-rose-400/80" style={{ left: Math.round(todayOffset * dayWidth + dayWidth / 2) }}>
-                        <span className="absolute left-0 top-0 -translate-x-1/2 rounded bg-white px-1 text-[9px] font-semibold text-rose-500">Hoy</span>
+                        <span className="absolute left-0 top-0 -translate-x-1/2 rounded bg-white px-1 text-[10px] font-semibold text-rose-500">Hoy</span>
                       </div>
                     )}
 

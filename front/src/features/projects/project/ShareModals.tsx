@@ -3,7 +3,8 @@ import { Building2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LoadingButton, useConfirm, useToast } from '../../../components/feedback';
-import { Badge, ErrorState, Select, Skeleton } from '../../../components/ui';
+import { ErrorState, Select, Skeleton } from '../../../components/ui';
+import { Pill } from '../../../components/clean';
 import { apiGet, apiPost } from '../../../lib/api';
 import { initials } from '../../../lib/format';
 import type { ShareAccess, SharePanelData } from '../../../types';
@@ -65,9 +66,9 @@ export function ShareProjectModal({ onClose }: { onClose: () => void }) {
         {panel.error && <ErrorState message={errorMessage(panel.error, 'No se pudieron cargar las agencias.')} />}
 
         {panel.data && agencies.length === 0 && (
-          <div className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-xs text-slate-500">
+          <div className="rounded-xl p-5 text-center text-xs text-slate-500 bg-slate-50/70">
             Aún no tienes agencias conectadas.{' '}
-            <Link to="/connections" onClick={onClose} className="font-semibold text-brand-600 hover:text-brand-700">Conecta una agencia</Link>{' '}
+            <Link to="/connections" onClick={onClose} className="font-medium text-brand-600 hover:text-brand-700">Conecta una agencia</Link>{' '}
             para poder compartir proyectos.
           </div>
         )}
@@ -82,19 +83,19 @@ export function ShareProjectModal({ onClose }: { onClose: () => void }) {
                 <div key={agency.agencyId} className="space-y-2 rounded-xl border border-slate-200/80 p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-[10px] font-medium text-slate-700">
+                      <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-xs font-medium text-slate-700">
                         {agency.agencyLogo ? <img src={agency.agencyLogo} alt="" className="h-full w-full object-cover" /> : initials(agency.agencyName)}
                       </span>
                       <span className="truncate text-xs font-semibold text-slate-800">{agency.agencyName}</span>
                     </div>
-                    {isShared ? <Badge tone="emerald">Compartido</Badge> : <span className="text-[10px] font-medium text-slate-400">No compartido</span>}
+                    {isShared ? <Pill tone="emerald">Compartido</Pill> : <span className="text-xs font-medium text-slate-500">No compartido</span>}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Select
                       aria-label={`Acceso de ${agency.agencyName}`}
                       value={selected}
                       onChange={(event) => setAccess((prev) => ({ ...prev, [agency.agencyId]: event.target.value as ShareAccess }))}
-                      className="px-2.5 py-1.5 text-xs"
+                      className="px-2.5 text-xs h-9"
                     >
                       {ACCESS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </Select>
@@ -103,7 +104,7 @@ export function ShareProjectModal({ onClose }: { onClose: () => void }) {
                       pending={pendingAgency === agency.agencyId}
                       disabled={unchanged || share.isPending}
                       onClick={() => share.mutate({ agencyId: agency.agencyId, level: selected })}
-                      className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"
                     >
                       {isShared ? 'Cambiar acceso' : 'Compartir'}
                     </LoadingButton>
@@ -183,7 +184,7 @@ export function ShareTeamModal({ onClose }: { onClose: () => void }) {
           </p>
         )}
 
-        {share && members.length === 0 && <p className="text-xs italic text-slate-400">No hay usuarios en tu agencia todavía.</p>}
+        {share && members.length === 0 && <p className="text-xs italic text-slate-500">No hay usuarios en tu agencia todavía.</p>}
 
         {members.length > 0 && (
           <div className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-slate-200/80 p-2">
@@ -193,7 +194,7 @@ export function ShareTeamModal({ onClose }: { onClose: () => void }) {
                 <Avatar name={member.name} url={member.avatarUrl} />
                 <span className="min-w-0">
                   <span className="block truncate text-xs font-medium text-slate-800">{member.name}</span>
-                  <span className="block truncate text-[10px] text-slate-400">{member.email} · <span className="capitalize">{member.role.replace('_', ' ')}</span></span>
+                  <span className="block truncate text-xs text-slate-500">{member.email} · <span className="capitalize">{member.role.replace('_', ' ')}</span></span>
                 </span>
               </label>
             ))}
@@ -202,7 +203,7 @@ export function ShareTeamModal({ onClose }: { onClose: () => void }) {
 
         {save.isError && <ErrorState message={errorMessage(save.error, 'No se pudo guardar el equipo.')} />}
         <ModalActions onCancel={onClose}>
-          <LoadingButton type="submit" pending={save.isPending} disabled={!share} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">Guardar equipo</LoadingButton>
+          <LoadingButton type="submit" pending={save.isPending} disabled={!share} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Guardar equipo</LoadingButton>
         </ModalActions>
       </form>
     </ModalShell>

@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { CalendarRange, Check, CheckSquare, Columns3, GanttChartSquare, List, ListChecks, MessageSquare, Plus, Search, Trash2, X } from 'lucide-react';
+import { CalendarRange, Check, CheckSquare, Columns3, GanttChartSquare, List, ListChecks, MessageSquare, Plus, Trash2, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useConfirm, useToast } from '../../../components/feedback';
@@ -7,6 +7,8 @@ import { Select, Skeleton } from '../../../components/ui';
 import { apiPost, apiPostRoot } from '../../../lib/api';
 import { formatDate, isOverdue } from '../../../lib/format';
 import { ensureOk, errorMessage, KIND_DOT, PriorityBadge, SegmentedControl, todayIso, useProject, type ProjectTask, type TaskView } from './shared';
+import { AssigneeAvatars, taskAssigneeIds } from '../../tasks/AssigneePicker';
+import { CleanButton, SearchField, Segmented } from '../../../components/clean';
 
 const TimelineView = lazy(() => import('./TimelineView').then((m) => ({ default: m.TimelineView })));
 const ChecklistsView = lazy(() => import('./ChecklistsView').then((m) => ({ default: m.ChecklistsView })));
@@ -48,10 +50,10 @@ export function TasksTab() {
     const term = search.trim().toLowerCase();
     return data.tasks.filter((task) => {
       if (term && !`${task.title} ${task.description ?? ''} ${task.assignee ?? ''}`.toLowerCase().includes(term)) return false;
-      if (assignee && String(task.assignedUserId ?? '') !== assignee) return false;
+      if (assignee && !taskAssigneeIds(task).includes(Number(assignee))) return false;
       if (priority && task.priority !== priority) return false;
-      if (quick === 'mias' && task.assignedUserId !== currentUserId) return false;
-      if (quick === 'sin_asignar' && task.assignedUserId !== null) return false;
+      if (quick === 'mias' && (currentUserId === null || !taskAssigneeIds(task).includes(currentUserId))) return false;
+      if (quick === 'sin_asignar' && taskAssigneeIds(task).length > 0) return false;
       if (quick === 'vencidas' && !(task.dueDate !== null && task.dueDate < today && !doneKeys.includes(task.status))) return false;
       return true;
     });
@@ -66,24 +68,22 @@ export function TasksTab() {
         <SegmentedControl value={view} options={views} onChange={(value) => setParam('vista', value, 'tablero')} />
         {showFilters && (
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar tarea..." aria-label="Buscar tarea" className="w-44 rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-700 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
-            </div>
-            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-0.5">
-              {QUICK_FILTERS.filter((item) => !(clientView && item.value === 'mias')).map((item) => (
-                <button key={item.value} type="button" onClick={() => setParam('filtro', item.value, 'todas')} className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${quick === item.value ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>{item.label}</button>
-              ))}
-            </div>
-            <Select value={assignee} onChange={(event) => setAssignee(event.target.value)} aria-label="Filtrar por responsable" className="py-1.5">
+            <SearchField value={search} onChange={setSearch} placeholder="Buscar tarea" className="w-full sm:w-56" />
+            <Segmented
+              label="Filtro rápido"
+              value={quick}
+              onChange={(value) => setParam('filtro', value, 'todas')}
+              options={QUICK_FILTERS.filter((item) => !(clientView && item.value === 'mias')).map((item) => ({ key: item.value, label: item.label }))}
+            />
+            <Select value={assignee} onChange={(event) => setAssignee(event.target.value)} aria-label="Filtrar por responsable" className="h-9 rounded-full">
               <option value="">Responsable</option>
               {data.members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
             </Select>
-            <Select value={priority} onChange={(event) => setPriority(event.target.value)} aria-label="Filtrar por prioridad" className="py-1.5">
+            <Select value={priority} onChange={(event) => setPriority(event.target.value)} aria-label="Filtrar por prioridad" className="h-9 rounded-full">
               <option value="">Prioridad</option>
               <option value="urgente">Urgente</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option>
             </Select>
-            {filtersActive && <button type="button" onClick={() => { setSearch(''); setAssignee(''); setPriority(''); setParam('filtro', 'todas', 'todas'); }} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100"><X className="h-3.5 w-3.5" />Limpiar</button>}
+            {filtersActive && <CleanButton variant="ghost" size="sm" icon={<X className="h-3.5 w-3.5" />} onClick={() => { setSearch(''); setAssignee(''); setPriority(''); setParam('filtro', 'todas', 'todas'); }}>Limpiar</CleanButton>}
           </div>
         )}
       </div>
@@ -205,7 +205,7 @@ function BoardView({ tasks }: { tasks: ProjectTask[] }) {
         return (
           <div key={status.key} className="w-[290px] flex-shrink-0 space-y-2.5">
             <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${KIND_DOT[status.kind] ?? 'bg-slate-400'}`} /><h3 className="text-xs font-semibold text-slate-800 sm:text-sm">{status.label}</h3><span className="text-xs font-medium tabular-nums text-slate-400">{column.length}</span></div>
+              <div className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${KIND_DOT[status.kind] ?? 'bg-slate-400'}`} /><h3 className="text-xs font-semibold text-slate-800 sm:text-sm">{status.label}</h3><span className="text-xs font-medium tabular-nums text-slate-500">{column.length}</span></div>
               {perms.editTasks && <button type="button" onClick={() => setAdding(status.key)} className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" title={`Añadir tarea en ${status.label}`}><Plus className="h-4 w-4" /></button>}
             </div>
             <div
@@ -214,7 +214,7 @@ function BoardView({ tasks }: { tasks: ProjectTask[] }) {
               onDrop={(event) => onDrop(event, status.key)}
               className={`min-h-[150px] space-y-2 rounded-2xl p-2 transition-colors ${over === status.key ? 'bg-brand-50/70 ring-2 ring-brand-300' : 'bg-slate-100/50 ring-1 ring-inset ring-slate-200/50'}`}
             >
-              {column.length === 0 && adding !== status.key && <p className="py-8 text-center text-[11px] text-slate-400">{canDrag ? 'Arrastra tareas aquí' : 'Sin tareas'}</p>}
+              {column.length === 0 && adding !== status.key && <p className="py-8 text-center text-xs text-slate-500">{canDrag ? 'Arrastra tareas aquí' : 'Sin tareas'}</p>}
               {column.map((task) => {
                 const done = doneKeys.includes(task.status);
                 return (
@@ -232,15 +232,15 @@ function BoardView({ tasks }: { tasks: ProjectTask[] }) {
                       <h4 className={`text-xs font-semibold leading-snug sm:text-[13px] ${done ? 'text-slate-400 line-through' : 'text-slate-900 group-hover:text-brand-700'}`}>{task.title}</h4>
                       {perms.deleteTasks && <button type="button" onClick={(event) => { event.stopPropagation(); void deleteTask(task); }} className="-mr-1 -mt-1 rounded p-1 text-slate-300 opacity-0 transition hover:text-rose-600 group-hover:opacity-100" title="Eliminar tarea"><Trash2 className="h-3.5 w-3.5" /></button>}
                     </div>
-                    {task.description && <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-500">{task.description}</p>}
+                    {task.description && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">{task.description}</p>}
                     <div className="mt-2.5 flex items-center justify-between gap-2">
                       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         <PriorityBadge priority={task.priority} />
-                        {task.dueDate && <span className={`inline-flex items-center gap-1 whitespace-nowrap text-[10px] ${!done && isOverdue(task.dueDate) ? 'font-semibold text-rose-600' : 'text-slate-400'}`}><CalendarRange className="h-3 w-3" />{formatDate(task.dueDate, { day: '2-digit', month: 'short' })}</span>}
+                        {task.dueDate && <span className={`inline-flex items-center gap-1 whitespace-nowrap text-xs ${!done && isOverdue(task.dueDate) ? 'font-semibold text-rose-600' : 'text-slate-400'}`}><CalendarRange className="h-3 w-3" />{formatDate(task.dueDate, { day: '2-digit', month: 'short' })}</span>}
                       </div>
-                      <div className="flex flex-shrink-0 items-center gap-2 text-[10px] text-slate-400">
+                      <div className="flex flex-shrink-0 items-center gap-2 text-xs text-slate-500">
                         {!clientView && task.commentsCount > 0 && <span className="inline-flex items-center gap-0.5"><MessageSquare className="h-3 w-3" />{task.commentsCount}</span>}
-                        {task.assignee && <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-50 text-[9px] font-bold text-brand-700" title={task.assignee}>{task.assignee.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>}
+                        {task.assignees && task.assignees.length > 0 ? <AssigneeAvatars people={task.assignees} /> : task.assignee && <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700" title={task.assignee}>{task.assignee.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>}
                       </div>
                     </div>
                   </article>
@@ -310,15 +310,15 @@ function ListView({ tasks }: { tasks: ProjectTask[] }) {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-        <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 sm:px-5">
+      <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xs">
+        <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-2 text-xs font-medium text-slate-500 sm:px-5">
           {selectable && <input ref={headerRef} type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? new Set() : new Set(tasks.map((task) => task.id)))} aria-label="Seleccionar todas" className="h-4 w-4 rounded border-slate-300 text-brand-600" />}
           <span className="flex-1">Tarea</span>
           <span className="hidden w-24 sm:block">Prioridad</span>
           <span className="w-32">Estado</span>
         </div>
         {perms.editTasks && <div className="border-b border-slate-100 px-4 py-2 sm:px-5"><QuickAdd /></div>}
-        {tasks.length === 0 && <p className="px-5 py-10 text-center text-xs text-slate-400">No hay tareas que coincidan.</p>}
+        {tasks.length === 0 && <p className="px-5 py-10 text-center text-xs text-slate-500">No hay tareas que coincidan.</p>}
         <div className="divide-y divide-slate-100">
           {tasks.map((task) => {
             const done = doneKeys.includes(task.status);
@@ -336,7 +336,7 @@ function ListView({ tasks }: { tasks: ProjectTask[] }) {
                 </button>
                 <div className="min-w-0 flex-1">
                   <p className={`truncate text-xs font-semibold sm:text-[13px] ${done ? 'text-slate-400 line-through' : 'text-slate-900 group-hover:text-brand-700'}`}>{task.title}</p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-400">
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
                     <span className={!done && isOverdue(task.dueDate) ? 'font-semibold text-rose-600' : ''}>{formatDate(task.dueDate)}</span>
                     {task.assignee && <><span>·</span><span className="text-slate-600">{task.assignee}</span></>}
                     {!clientView && task.commentsCount > 0 && <><span>·</span><span>{task.commentsCount} comentarios</span></>}
@@ -345,8 +345,8 @@ function ListView({ tasks }: { tasks: ProjectTask[] }) {
                 <span className="hidden w-24 sm:block"><PriorityBadge priority={task.priority} /></span>
                 <div className="flex w-32 items-center gap-1" onClick={(event) => event.stopPropagation()}>
                   {perms.changeStatus ? (
-                    <Select value={task.status} onChange={(event) => setTaskStatus(task.id, event.target.value)} aria-label="Estado" className="w-full px-2 py-1 text-[11px] font-semibold">{data.statuses.map((status) => <option key={status.key} value={status.key}>{status.label}</option>)}</Select>
-                  ) : <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">{task.statusLabel}</span>}
+                    <Select value={task.status} onChange={(event) => setTaskStatus(task.id, event.target.value)} aria-label="Estado" className="w-full px-2 text-xs font-semibold h-9">{data.statuses.map((status) => <option key={status.key} value={status.key}>{status.label}</option>)}</Select>
+                  ) : <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">{task.statusLabel}</span>}
                   {perms.deleteTasks && <button type="button" onClick={() => void deleteTask(task)} className="rounded p-1 text-slate-300 opacity-0 transition hover:text-rose-600 group-hover:opacity-100" title="Eliminar tarea"><Trash2 className="h-3.5 w-3.5" /></button>}
                 </div>
               </div>
@@ -354,7 +354,7 @@ function ListView({ tasks }: { tasks: ProjectTask[] }) {
           })}
         </div>
       </div>
-      {tasks.length === 0 && data.tasks.length === 0 && !perms.editTasks && <p className="text-center text-xs text-slate-400"><CheckSquare className="mr-1 inline h-3.5 w-3.5" />Este proyecto aún no tiene tareas.</p>}
+      {tasks.length === 0 && data.tasks.length === 0 && !perms.editTasks && <p className="text-center text-xs text-slate-500"><CheckSquare className="mr-1 inline h-3.5 w-3.5" />Este proyecto aún no tiene tareas.</p>}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Activity, Calendar, ChevronLeft, ChevronRight, ExternalLink, Image as ImageIcon, Link2, ListChecks, ListTree, MessageSquare, Paperclip, Pencil, PlayCircle, Plus, Trash2, Upload, User, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { AssigneePicker, parseAssigneeIds } from './AssigneePicker';
 import { apiPostRoot, apiUploadRoot } from '../../lib/api';
 import { COMMENT_IMAGE_ACCEPT, commentImageError } from '../../lib/upload';
 import type { TaskStatus } from '../../types';
@@ -68,6 +69,7 @@ interface TaskDetailData {
     status: string;
     assigned_to: string;
     raw_assigned_to: string;
+    assignees?: Array<{ id: number; name: string }>;
     due_date: string;
     raw_due_date: string;
     start_date: string;
@@ -538,6 +540,13 @@ export function TaskDetailModal({
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Descripción</label>
                   <textarea name="description" rows={4} defaultValue={draft?.description ?? task.raw_description} className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm leading-relaxed focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
                 </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700">Responsables</label>
+                  <AssigneePicker
+                    people={[...assignees, ...(task.assignees ?? []).filter((person) => !assignees.some((member) => member.id === person.id))]}
+                    defaultValue={draft?.assigned_user_ids !== undefined ? parseAssigneeIds(draft.assigned_user_ids) : (task.assignees?.map((person) => person.id) ?? parseAssigneeIds(task.raw_assigned_to))}
+                  />
+                </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   <div>
                     <label className="mb-1.5 block text-xs font-medium text-slate-700">Prioridad</label>
@@ -548,14 +557,6 @@ export function TaskDetailModal({
                     <Select name="status" defaultValue={draft?.status ?? task.status} disabled={!permissions?.can_change_status} className="w-full px-3 py-2 text-xs">
                       {statuses.map((status) => <option key={status.key} value={status.key}>{status.label}</option>)}
                       {!statuses.some((status) => status.key === task.status) && <option value={task.status}>{task.status}</option>}
-                    </Select>
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium text-slate-700">Responsable</label>
-                    <Select name="assigned_user_id" defaultValue={draft?.assigned_user_id ?? task.raw_assigned_to} className="w-full px-3 py-2 text-xs">
-                      <option value="">Sin asignar</option>
-                      {assignees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-                      {task.raw_assigned_to !== '' && !assignees.some((person) => String(person.id) === task.raw_assigned_to) && <option value={task.raw_assigned_to}>{task.assigned_to}</option>}
                     </Select>
                   </div>
                   <div>
@@ -588,7 +589,7 @@ export function TaskDetailModal({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {[
-                    { label: 'Responsable', value: task.assigned_to, icon: User, tone: 'bg-brand-50 text-brand-700' },
+                    { label: (task.assignees?.length ?? 0) > 1 ? 'Responsables' : 'Responsable', value: task.assigned_to, icon: User, tone: 'bg-brand-50 text-brand-700' },
                     { label: 'Fecha inicio', value: task.start_date, icon: PlayCircle, tone: 'bg-sky-50 text-sky-700' },
                     { label: 'Fecha límite', value: task.due_date, icon: Calendar, tone: 'bg-indigo-50 text-indigo-700' },
                     { label: 'Estado actual', value: statuses.find((status) => status.key === task.status)?.label ?? task.status, icon: Activity, tone: 'bg-amber-50 text-amber-700' },

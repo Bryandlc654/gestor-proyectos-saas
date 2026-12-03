@@ -57,7 +57,70 @@ final class TaskRepository
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         $stmt->execute([$projectId, $parentTaskId, $title, $description, $priority, $startDate, $dueDate, $isMilestone ? 1 : 0, $defaultStatus, $next, $assignedUserId]);
-        return (int)$this->db->lastInsertId();
+        $taskId = (int)$this->db->lastInsertId();
+        if ($assignedUserId !== null) {
+            $this->db->prepare("INSERT IGNORE INTO task_assignees (task_id, user_id, position) VALUES (?, ?, 0)")->execute([$taskId, $assignedUserId]);
+        }
+        return $taskId;
+    }
+
+    /**
+     * Sustituye los responsables de una tarea. El primero queda como principal en tasks.assigned_user_id
+     * (lo usan informes, exportaciones y recordatorios) y se limpia el responsable heredado en texto.
+     *
+     * @param list<int> $userIds Ya validados como miembros del proyecto, en el orden elegido
+     * @return list<int> Responsables nuevos (no estaban antes), para avisarles
+     */
+    public function setAssignees(int $taskId, int $projectId, array $userIds): array
+    {
+        $userIds = array_values(array_unique(array_filter(array_map('intval', $userIds), static fn(int $id): bool => $id > 0)));
+        $owner = $this->db->prepare("SELECT 1 FROM tasks WHERE id = ? AND project_id = ?");
+        $owner->execute([$taskId, $projectId]);
+        if ($owner->fetchColumn() === false) {
+            return [];
+        }
+
+        $current = $this->db->prepare("SELECT user_id FROM task_assignees WHERE task_id = ?");
+        $current->execute([$taskId]);
+        $before = array_map('intval', $current->fetchAll(PDO::FETCH_COLUMN));
+
+        $this->db->prepare("DELETE FROM task_assignees WHERE task_id = ?")->execute([$taskId]);
+        $insert = $this->db->prepare("INSERT INTO task_assignees (task_id, user_id, position) VALUES (?, ?, ?)");
+        foreach ($userIds as $position => $userId) {
+            $insert->execute([$taskId, $userId, $position]);
+        }
+        $this->db->prepare("UPDATE tasks SET assigned_user_id = ?, assigned_to = NULL WHERE id = ? AND project_id = ?")
+            ->execute([$userIds[0] ?? null, $taskId, $projectId]);
+
+        return array_values(array_diff($userIds, $before));
+    }
+
+    /**
+     * Responsables de varias tareas en una consulta, en el orden guardado.
+     *
+     * @param array<int|string> $taskIds
+     * @return array<int, list<array{id: int, name: string}>> Por id de tarea
+     */
+    public function assigneesFor(array $taskIds): array
+    {
+        $taskIds = array_values(array_unique(array_map('intval', $taskIds)));
+        if ($taskIds === []) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($taskIds), '?'));
+        $stmt = $this->db->prepare("
+            SELECT ta.task_id, u.id, u.name
+            FROM task_assignees ta
+            INNER JOIN users u ON u.id = ta.user_id
+            WHERE ta.task_id IN ($placeholders)
+            ORDER BY ta.task_id, ta.position, u.name
+        ");
+        $stmt->execute($taskIds);
+        $result = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $result[(int)$row['task_id']][] = ['id' => (int)$row['id'], 'name' => (string)$row['name']];
+        }
+        return $result;
     }
 
     // Al guardar se limpia el responsable heredado en texto (assigned_to): manda assigned_user_id
