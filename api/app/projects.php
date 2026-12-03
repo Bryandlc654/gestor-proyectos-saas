@@ -234,7 +234,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 appJson(['error' => 'La fecha de inicio no es válida.'], 422);
             }
         }
-        $stmtCurrent = getDB()->prepare('SELECT start_date, deadline FROM projects WHERE id = ?');
+        $stmtCurrent = getDB()->prepare('SELECT start_date, deadline, status FROM projects WHERE id = ?');
         $stmtCurrent->execute([$targetId]);
         $current = $stmtCurrent->fetch(PDO::FETCH_ASSOC) ?: [];
         $effectiveStart = $startDate !== null ? $startDate : (string)($current['start_date'] ?? '');
@@ -289,6 +289,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $params[] = $targetId;
         getDB()->prepare('UPDATE projects SET ' . implode(', ', $fields) . ' WHERE id = ?')->execute($params);
         activityRepository()->logByUser($userId, $targetId, 'project.updated', 'Actualizó el proyecto "' . $name . '"');
+        // Al pasar a "completado" se envía la encuesta NPS a los clientes del proyecto (si la agencia lo tiene activado).
+        if ($rawStatus === 'completado' && ($current['status'] ?? '') !== 'completado') {
+            try {
+                npsService()->onProjectCompleted($targetId, $userId);
+            } catch (Throwable $e) {
+                error_log('nps on complete: ' . $e->getMessage());
+            }
+        }
         appJson(['success' => true, 'message' => 'Proyecto actualizado correctamente.']);
     }
 

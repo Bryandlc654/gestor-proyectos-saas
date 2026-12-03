@@ -1159,3 +1159,86 @@ export interface RetainersData {
   currencies: string[];
   today: string;
 }
+
+// --- Formularios de brief ---
+export type BriefFieldType = 'text' | 'textarea' | 'select' | 'multiselect' | 'number' | 'date' | 'url';
+export interface BriefField { id: string; label: string; type: BriefFieldType; required: boolean; options: string[] }
+export interface BriefForm {
+  id: number;
+  title: string;
+  intro: string | null;
+  fields: BriefField[];
+  successMessage: string | null;
+  createDeal: boolean;
+  owner: { id: number; name: string } | null;
+  isActive: boolean;
+  publicUrl: string;
+  submissionsCount: number;
+  newCount: number;
+  updatedAt: string;
+}
+export interface BriefSubmission {
+  id: number;
+  formId: number;
+  formTitle: string;
+  name: string;
+  email: string;
+  company: string | null;
+  phone: string | null;
+  answers: Array<{ id: string; label: string; type: BriefFieldType; value: string | string[] | null }>;
+  status: 'new' | 'reviewed' | 'converted' | 'archived';
+  deal: { id: number; title: string; stage: string } | null;
+  createdAt: string;
+}
+export interface BriefsData {
+  forms: BriefForm[];
+  submissions: BriefSubmission[];
+  users: Array<{ id: number; name: string }>;
+  fieldTypes: Record<BriefFieldType, string>;
+  defaultFields: BriefField[];
+  baseUrl: string;
+}
+
+// --- Wiki interna ---
+export interface WikiNode { id: number; parentId: number | null; title: string; visibility: 'team' | 'managers'; pinned: boolean; updatedAt: string }
+export interface WikiPageData {
+  id: number;
+  parentId: number | null;
+  title: string;
+  content: string;
+  html: string;
+  visibility: 'team' | 'managers';
+  pinned: boolean;
+  revision: number;
+  createdById: number | null;
+  createdBy: string | null;
+  updatedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface WikiRevision { id: number; revision: number; title: string; html: string; user: string | null; createdAt: string }
+
+// --- NPS ---
+export interface NpsSummary { nps: number | null; promoters: number; passives: number; detractors: number; responses: number }
+export interface NpsSurvey {
+  id: number;
+  recipientName: string | null;
+  recipientEmail: string;
+  project: { id: number; name: string } | null;
+  trigger: 'project_completed' | 'manual';
+  score: number | null;
+  category: 'promoter' | 'passive' | 'detractor' | null;
+  comment: string | null;
+  sentAt: string | null;
+  respondedAt: string | null;
+  expired: boolean;
+}
+export interface NpsData {
+  summary: NpsSummary;
+  sent: number;
+  answered: number;
+  trend: Array<NpsSummary & { month: string }>;
+  surveys: NpsSurvey[];
+  settings: { autoOnComplete: boolean; question: string };
+  projects: Array<{ id: number; name: string }>;
+}

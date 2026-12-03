@@ -28,6 +28,11 @@ const ConnectionsPage = lazy(() => import('../features/connections/ConnectionsPa
 const ApiTokensPage = lazy(() => import('../features/apiTokens/ApiTokensPage').then((module) => ({ default: module.ApiTokensPage })));
 const RetainersPage = lazy(() => import('../features/retainers/RetainersPage').then((module) => ({ default: module.RetainersPage })));
 const VaultPage = lazy(() => import('../features/vault/VaultPage').then((module) => ({ default: module.VaultPage })));
+const WikiPage = lazy(() => import('../features/wiki/WikiPage').then((module) => ({ default: module.WikiPage })));
+const BriefsPage = lazy(() => import('../features/briefs/BriefsPage').then((module) => ({ default: module.BriefsPage })));
+const NpsPage = lazy(() => import('../features/nps/NpsPage').then((module) => ({ default: module.NpsPage })));
+const PublicBriefPage = lazy(() => import('../features/public/PublicBriefPage').then((module) => ({ default: module.PublicBriefPage })));
+const PublicNpsPage = lazy(() => import('../features/public/PublicNpsPage').then((module) => ({ default: module.PublicNpsPage })));
 const CashPage = lazy(() => import('../features/cash/CashPage').then((module) => ({ default: module.CashPage })));
 
 function NotFoundPage() {
@@ -83,6 +88,10 @@ function PrivateRoutes() {
           <Route path="cash" element={<CashPage />} />
           <Route path="vault" element={<VaultPage />} />
           <Route path="retainers" element={<RetainersPage />} />
+          <Route path="wiki" element={<WikiPage />} />
+          <Route path="wiki/:pageId" element={<WikiPage />} />
+          <Route path="briefs" element={<BriefsPage />} />
+          <Route path="nps" element={<NpsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
@@ -108,6 +117,8 @@ function AppRoutes() {
       <Route path="forgot-password" element={<ForgotPasswordPage />} />
       <Route path="reset-password" element={<ResetPasswordPage />} />
       <Route path="legal/:page" element={<LegalPage />} />
+      <Route path="brief/:token" element={<Suspense fallback={null}><PublicBriefPage /></Suspense>} />
+      <Route path="nps/:token" element={<Suspense fallback={null}><PublicNpsPage /></Suspense>} />
       <Route path="*" element={<BootstrapProvider><PrivateRoutes /></BootstrapProvider>} />
     </Routes>
   );
