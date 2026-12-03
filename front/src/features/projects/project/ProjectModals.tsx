@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { LoadingButton, useConfirm, useToast } from '../../../components/feedback';
 import { Badge, ErrorState, Input, Select } from '../../../components/ui';
 import { apiPost } from '../../../lib/api';
+import { CleanButton, CleanInput, CleanModal } from '../../../components/clean';
+import { EMPTY_EXTRAS, extrasCount, saveTaskExtras, TaskExtras, type TaskExtrasValue } from '../../tasks/TaskExtras';
 import { errorMessage, FieldLabel, ModalActions, ModalShell, Avatar, useProject } from './shared';
 
 const PROJECT_ROLE_LABELS: Record<string, string> = { project_manager: 'Project Manager', colaborador: 'Colaborador', cliente: 'Cliente' };
@@ -79,30 +81,70 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
 export function NewTaskModal({ onClose, defaultStatus }: { onClose: () => void; defaultStatus?: string }) {
   const { projectId, data, refresh } = useProject();
   const toast = useToast();
+  const confirm = useConfirm();
+  const [extras, setExtras] = useState<TaskExtrasValue>(EMPTY_EXTRAS);
+  const [dirty, setDirty] = useState(false);
   const createTask = useMutation({
-    mutationFn: (body: Record<string, string>) => apiPost<{ success: boolean }>('tasks.php', { action: 'create', project_id: projectId, ...body }),
-    onSuccess: () => { refresh.project(); refresh.insights(); toast('Tarea creada.'); onClose(); },
+    mutationFn: async (body: Record<string, string>) => {
+      const result = await apiPost<{ success: boolean; id: number }>('tasks.php', { action: 'create', project_id: projectId, ...body });
+      // La tarea ya existe: los extras que fallen se avisan, pero no deshacen la creación.
+      const failed = extrasCount(extras) > 0 ? await saveTaskExtras(projectId, result.id, extras) : [];
+      return { failed };
+    },
+    onSuccess: ({ failed }) => {
+      refresh.project();
+      refresh.insights();
+      refresh.tabs();
+      if (failed.length > 0) toast(`Tarea creada, pero no se pudo guardar: ${failed.join(' · ')}`, 'error');
+      else toast(extrasCount(extras) > 0 ? 'Tarea creada con sus adjuntos.' : 'Tarea creada.');
+      onClose();
+    },
   });
+  const close = async () => {
+    if (createTask.isPending) return;
+    if ((dirty || extrasCount(extras) > 0) && !(await confirm({ title: 'Descartar la tarea', description: 'Se perderán los datos introducidos.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', tone: 'danger' }))) return;
+    onClose();
+  };
+  const pending = extrasCount(extras);
+
   return (
-    <ModalShell title="Nueva tarea" subtitle="Añade una tarea con todos sus detalles" onClose={onClose}>
-      <form className="space-y-3 p-6" onSubmit={(event) => {
+    <CleanModal
+      open
+      onClose={() => void close()}
+      icon={<Plus className="h-4 w-4" />}
+      title="Nueva tarea"
+      description={data.project.name}
+      footer={(
+        <>
+          <CleanButton variant="ghost" onClick={() => void close()}>Cancelar</CleanButton>
+          <CleanButton type="submit" form="new-task-form" disabled={createTask.isPending}>
+            {createTask.isPending ? (pending > 0 ? 'Creando y subiendo…' : 'Creando…') : 'Crear tarea'}
+          </CleanButton>
+        </>
+      )}
+    >
+      <form id="new-task-form" className="space-y-5" onChange={() => setDirty(true)} onSubmit={(event) => {
         event.preventDefault();
         const body: Record<string, string> = {};
         new FormData(event.currentTarget).forEach((value, key) => { body[key] = String(value); });
         createTask.mutate(body);
       }}>
-        <div><FieldLabel>Título *</FieldLabel><Input name="title" required maxLength={200} autoFocus className="px-3.5 py-2.5 text-sm" /></div>
-        <div><FieldLabel>Descripción</FieldLabel><textarea name="description" rows={3} className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" /></div>
-        <div className="grid grid-cols-2 gap-3">
-          <div><FieldLabel>Estado</FieldLabel><Select name="status" defaultValue={defaultStatus ?? data.statuses[0]?.key} className="w-full px-3.5 py-2.5">{data.statuses.map((status) => <option key={status.key} value={status.key}>{status.label}</option>)}</Select></div>
-          <div><FieldLabel>Prioridad</FieldLabel><Select name="priority" defaultValue="media" className="w-full px-3.5 py-2.5"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="urgente">Urgente</option></Select></div>
-          <div><FieldLabel>Vencimiento</FieldLabel><Input name="due_date" type="date" className="px-3.5 py-2.5 text-sm" /></div>
-          <div><FieldLabel>Responsable</FieldLabel><Select name="assigned_user_id" className="w-full px-3.5 py-2.5"><option value="">Sin asignar</option>{data.members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</Select></div>
+        <div className="space-y-4">
+          <div><FieldLabel>Título *</FieldLabel><CleanInput name="title" required maxLength={200} placeholder="Ej: Diseñar la portada" data-autofocus /></div>
+          <div><FieldLabel>Descripción</FieldLabel><textarea name="description" rows={3} placeholder="Detalles opcionales…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" /></div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div><FieldLabel>Estado</FieldLabel><Select name="status" defaultValue={defaultStatus ?? data.statuses[0]?.key} className="h-9 w-full">{data.statuses.map((status) => <option key={status.key} value={status.key}>{status.label}</option>)}</Select></div>
+            <div><FieldLabel>Prioridad</FieldLabel><Select name="priority" defaultValue="media" className="h-9 w-full"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="urgente">Urgente</option></Select></div>
+            <div><FieldLabel>Vencimiento</FieldLabel><CleanInput name="due_date" type="date" /></div>
+            <div><FieldLabel>Responsable</FieldLabel><Select name="assigned_user_id" className="h-9 w-full"><option value="">Sin asignar</option>{data.members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</Select></div>
+          </div>
+        </div>
+        <div className="border-t border-slate-100 pt-5">
+          <TaskExtras value={extras} onChange={(value) => { setExtras(value); setDirty(true); }} onError={(message) => toast(message, 'error')} />
         </div>
         {createTask.isError && <ErrorState message={errorMessage(createTask.error, 'No se pudo crear la tarea.')} />}
-        <ModalActions onCancel={onClose}><LoadingButton type="submit" pending={createTask.isPending} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">Crear tarea</LoadingButton></ModalActions>
       </form>
-    </ModalShell>
+    </CleanModal>
   );
 }
 

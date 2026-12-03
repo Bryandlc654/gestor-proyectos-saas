@@ -4,13 +4,15 @@ import { Fragment, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, ErrorState, Input, PageHeader, Select, Skeleton } from '../../components/ui';
 import { ExportButton } from '../../components/ExportButton';
-import { useDialog, useConfirm, useToast, LoadingButton } from '../../components/feedback';
+import { useConfirm, useToast } from '../../components/feedback';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { apiGet, apiPost, apiPostRoot } from '../../lib/api';
 import { formatDate, initials, isOverdue } from '../../lib/format';
 import type { Task, TasksResponse } from '../../types';
 import { useBootstrap } from '../auth/BootstrapProvider';
 import { TaskDetailModal } from './TaskDetailModal';
+import { EMPTY_EXTRAS, extrasCount, saveTaskExtras, TaskExtras, type TaskExtrasValue } from './TaskExtras';
+import { CleanButton, CleanInput, CleanModal } from '../../components/clean';
 
 const PRIORITY_DOTS: Record<string, string> = {
   urgente: 'bg-rose-500',
@@ -39,6 +41,7 @@ export function TasksPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [createDirty, setCreateDirty] = useState(false);
   const [createDefaults, setCreateDefaults] = useState<{ status?: string; projectId?: string }>({});
+  const [createExtras, setCreateExtras] = useState<TaskExtrasValue>(EMPTY_EXTRAS);
   const [expandedColumns, setExpandedColumns] = useState<Record<string, boolean>>({});
   const [showAllDoneList, setShowAllDoneList] = useState(false);
   const [draggingTaskId, setDraggingTaskId] = useState<number | null>(null);
@@ -56,15 +59,16 @@ export function TasksPage() {
   const openCreate = (defaults: { status?: string; projectId?: string } = {}) => {
     setCreateDefaults(defaults);
     setCreateDirty(false);
+    setCreateExtras(EMPTY_EXTRAS);
     setShowCreate(true);
   };
   const closeCreate = async () => {
-    if (createDirty && !(await confirm({ title: 'Descartar tarea', description: 'Se perderán los datos introducidos.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', tone: 'danger' }))) return;
+    if (createTask.isPending) return;
+    if ((createDirty || extrasCount(createExtras) > 0) && !(await confirm({ title: 'Descartar tarea', description: 'Se perderán los datos introducidos.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', tone: 'danger' }))) return;
     setCreateDirty(false);
     setShowCreate(false);
     setCreateDefaults({});
   };
-  const createModalRef = useDialog(showCreate, () => { void closeCreate(); });
   useUnsavedChanges(showCreate && createDirty, 'Tienes datos sin guardar de la nueva tarea.');
   const deferredSearch = useDeferredValue(search);
 
@@ -133,8 +137,22 @@ export function TasksPage() {
   });
 
   const createTask = useMutation({
-    mutationFn: (body: Record<string, string>) => apiPost<{ success: boolean }>('tasks.php', { action: 'create', ...body }),
-    onSuccess: () => { setCreateDirty(false); setShowCreate(false); setCreateDefaults({}); refresh(); toast('Tarea creada correctamente.'); },
+    mutationFn: async (body: Record<string, string>) => {
+      const result = await apiPost<{ success: boolean; id: number }>('tasks.php', { action: 'create', ...body });
+      // La tarea ya existe: los extras que fallen se avisan, pero no deshacen la creación.
+      const failed = extrasCount(createExtras) > 0 ? await saveTaskExtras(Number(body.project_id), result.id, createExtras) : [];
+      return { failed };
+    },
+    onSuccess: ({ failed }) => {
+      const withExtras = extrasCount(createExtras) > 0;
+      setCreateDirty(false);
+      setShowCreate(false);
+      setCreateDefaults({});
+      setCreateExtras(EMPTY_EXTRAS);
+      refresh();
+      if (failed.length > 0) toast(`Tarea creada, pero no se pudo guardar: ${failed.join(' · ')}`, 'error');
+      else toast(withExtras ? 'Tarea creada con sus adjuntos.' : 'Tarea creada correctamente.');
+    },
   });
 
   const bulkStatus = useMutation({
@@ -652,62 +670,70 @@ export function TasksPage() {
       )}
 
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs" onClick={() => void closeCreate()}>
-          <div ref={createModalRef} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-6 py-4">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">Nueva tarea</h3>
-                <p className="text-[11px] text-slate-400">Añádela directamente a uno de tus proyectos</p>
-              </div>
-              <button type="button" onClick={() => void closeCreate()} className="rounded-lg p-1 text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
-            </div>
-            <form className="space-y-4 p-6" onChange={() => setCreateDirty(true)} onSubmit={(event) => {
-              event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              const body: Record<string, string> = {};
-              form.forEach((value, key) => { body[key] = String(value); });
-              createTask.mutate(body);
-            }}>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Proyecto *</label>
-                <Select name="project_id" required defaultValue={createDefaults.projectId ?? projectId} className="w-full px-3.5 py-2.5">
-                  <option value="">Selecciona un proyecto...</option>
-                  {data?.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-                </Select>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Título *</label>
-                <Input name="title" required maxLength={200} placeholder="Ej: Revisar entrega del cliente" className="px-3.5 py-2.5 text-sm" />
+        <CleanModal
+          open
+          onClose={() => void closeCreate()}
+          icon={<Plus className="h-4 w-4" />}
+          title="Nueva tarea"
+          description="Añádela directamente a uno de tus proyectos"
+          footer={(
+            <>
+              <CleanButton variant="ghost" onClick={() => void closeCreate()}>Cancelar</CleanButton>
+              <CleanButton type="submit" form="tasks-new-task-form" disabled={createTask.isPending}>
+                {createTask.isPending ? (extrasCount(createExtras) > 0 ? 'Creando y subiendo…' : 'Creando…') : 'Crear tarea'}
+              </CleanButton>
+            </>
+          )}
+        >
+          <form id="tasks-new-task-form" className="space-y-5" onChange={() => setCreateDirty(true)} onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const body: Record<string, string> = {};
+            form.forEach((value, key) => { body[key] = String(value); });
+            createTask.mutate(body);
+          }}>
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-[1fr_1.4fr]">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700">Proyecto *</label>
+                  <Select name="project_id" required defaultValue={createDefaults.projectId ?? projectId} className="h-9 w-full">
+                    <option value="">Selecciona un proyecto…</option>
+                    {data?.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                  </Select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700">Título *</label>
+                  <CleanInput name="title" required maxLength={200} placeholder="Ej: Revisar entrega del cliente" data-autofocus />
+                </div>
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">Descripción</label>
-                <textarea name="description" rows={3} placeholder="Detalles opcionales..." className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
+                <textarea name="description" rows={3} placeholder="Detalles opcionales…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Prioridad</label>
-                  <Select name="priority" defaultValue="media" className="w-full px-3.5 py-2.5"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="urgente">Urgente</option></Select>
+                  <Select name="priority" defaultValue="media" className="h-9 w-full"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="urgente">Urgente</option></Select>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Estado</label>
-                  <Select name="status" defaultValue={createDefaults.status ?? ''} className="w-full px-3.5 py-2.5">
+                  <Select name="status" defaultValue={createDefaults.status ?? ''} className="h-9 w-full">
                     <option value="">Estado predeterminado</option>
                     {data?.statuses.map((status) => <option key={status.key} value={status.key}>{status.label}</option>)}
                   </Select>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Vencimiento</label>
-                  <Input name="due_date" type="date" className="px-3.5 py-2.5 text-sm" />
+                  <CleanInput name="due_date" type="date" />
                 </div>
               </div>
-              {createTask.isError && <ErrorState message={createTask.error instanceof Error ? createTask.error.message : 'No se pudo crear la tarea.'} />}
-              <div className="flex justify-end gap-3 border-t border-slate-100 pt-3">
-                <button type="button" onClick={() => void closeCreate()} className="rounded-xl px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>
-                <LoadingButton type="submit" pending={createTask.isPending} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60">Crear tarea</LoadingButton>
-              </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div className="border-t border-slate-100 pt-5">
+              <TaskExtras value={createExtras} onChange={(value) => { setCreateExtras(value); setCreateDirty(true); }} onError={(message) => toast(message, 'error')} />
+            </div>
+            {createTask.isError && <ErrorState message={createTask.error instanceof Error ? createTask.error.message : 'No se pudo crear la tarea.'} />}
+          </form>
+        </CleanModal>
       )}
     </div>
   );

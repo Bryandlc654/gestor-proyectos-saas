@@ -416,7 +416,7 @@ export function TaskDetailModal({
     data.set('action', 'upload');
     data.set('project_id', String(projectId));
     data.set('task_id', String(task.id));
-    data.set('file', input.files[0]);
+    data.set('attachment', input.files[0]);
     void run('file-upload', () => apiUploadRoot('/api/files.php', data), 'Archivo subido.').then((ok) => {
       if (ok) input.value = '';
     });

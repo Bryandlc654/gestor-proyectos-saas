@@ -7,7 +7,9 @@ import { apiGet, apiPost } from '../../lib/api';
 import { formatDate, formatMoney } from '../../lib/format';
 import type { CalendarData, CalendarEvent } from '../../types';
 import { Card, ErrorState, Input, Select, Skeleton } from '../../components/ui';
-import { LoadingButton, Modal, useDialog, useToast } from '../../components/feedback';
+import { LoadingButton, Modal, useConfirm, useDialog, useToast } from '../../components/feedback';
+import { CleanButton, CleanInput, CleanModal } from '../../components/clean';
+import { EMPTY_EXTRAS, extrasCount, saveTaskExtras, TaskExtras, type TaskExtrasValue } from '../tasks/TaskExtras';
 
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -226,57 +228,87 @@ function CreateTaskModal({
   onCreated: () => void;
 }) {
   const toast = useToast();
+  const confirm = useConfirm();
+  const [extras, setExtras] = useState<TaskExtrasValue>(EMPTY_EXTRAS);
+  const [dirty, setDirty] = useState(false);
   const create = useMutation({
-    mutationFn: (body: Record<string, string>) => apiPost<{ success: boolean }>('tasks.php', { action: 'create', ...body }),
-    onSuccess: () => { toast('Tarea creada correctamente.'); onCreated(); onClose(); },
-    onError: (mutationError) => toast(mutationError instanceof Error ? mutationError.message : 'No se pudo crear la tarea.', 'error'),
+    mutationFn: async (body: Record<string, string>) => {
+      const result = await apiPost<{ success: boolean; id: number }>('tasks.php', { action: 'create', ...body });
+      // La tarea ya existe: los extras que fallen se avisan, pero no deshacen la creación.
+      const failed = extrasCount(extras) > 0 ? await saveTaskExtras(Number(body.project_id), result.id, extras) : [];
+      return { failed };
+    },
+    onSuccess: ({ failed }) => {
+      if (failed.length > 0) toast(`Tarea creada, pero no se pudo guardar: ${failed.join(' · ')}`, 'error');
+      else toast(extrasCount(extras) > 0 ? 'Tarea creada con sus adjuntos.' : 'Tarea creada correctamente.');
+      onCreated();
+      onClose();
+    },
   });
+  const close = async () => {
+    if (create.isPending) return;
+    if ((dirty || extrasCount(extras) > 0) && !(await confirm({ title: 'Descartar tarea', description: 'Se perderán los datos introducidos.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', tone: 'danger' }))) return;
+    onClose();
+  };
   if (date === null) return null;
   return (
-    <Modal open onClose={onClose} panelClassName="w-full max-w-md overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl">
-      <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-5 py-4">
-        <div><h3 className="text-sm font-semibold text-slate-900">Nueva tarea</h3><p className="text-[11px] text-slate-400">Para el {formatDate(date)}</p></div>
-        <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button>
-      </div>
-      <form className="space-y-3 p-5" onSubmit={(event: FormEvent<HTMLFormElement>) => {
+    <CleanModal
+      open
+      onClose={() => void close()}
+      icon={<Plus className="h-4 w-4" />}
+      title="Nueva tarea"
+      description={`Para el ${formatDate(date)}`}
+      footer={(
+        <>
+          <CleanButton variant="ghost" onClick={() => void close()}>Cancelar</CleanButton>
+          <CleanButton type="submit" form="calendar-new-task-form" disabled={create.isPending}>
+            {create.isPending ? (extrasCount(extras) > 0 ? 'Creando y subiendo…' : 'Creando…') : 'Crear tarea'}
+          </CleanButton>
+        </>
+      )}
+    >
+      <form id="calendar-new-task-form" className="space-y-5" onChange={() => setDirty(true)} onSubmit={(event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
         const body: Record<string, string> = {};
         form.forEach((value, key) => { body[key] = String(value); });
         create.mutate(body);
       }}>
-        <div>
-          <label className="mb-1.5 block text-xs font-medium text-slate-700">Proyecto *</label>
-          <Select name="project_id" required defaultValue={defaultProjectId ?? ''} className="w-full px-3 py-2 text-sm">
-            <option value="">Selecciona un proyecto…</option>
-            {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-          </Select>
-        </div>
-        <div>
-          <label className="mb-1.5 block text-xs font-medium text-slate-700">Título *</label>
-          <Input name="title" required maxLength={255} placeholder="Ej: Revisar entrega con el cliente" className="px-3 py-2 text-sm" />
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-700">Prioridad</label>
-            <Select name="priority" defaultValue="media" className="w-full px-3 py-2 text-sm"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="urgente">Urgente</option></Select>
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-[1fr_1.4fr]">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">Proyecto *</label>
+              <Select name="project_id" required defaultValue={defaultProjectId ?? ''} className="h-9 w-full">
+                <option value="">Selecciona un proyecto…</option>
+                {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+              </Select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">Título *</label>
+              <CleanInput name="title" required maxLength={200} placeholder="Ej: Revisar entrega con el cliente" data-autofocus />
+            </div>
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-700">Fecha</label>
-            <Input name="due_date" type="date" defaultValue={date} className="px-3 py-2 text-sm" />
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">Descripción</label>
+            <textarea name="description" rows={3} placeholder="Detalles opcionales…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">Prioridad</label>
+              <Select name="priority" defaultValue="media" className="h-9 w-full"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="urgente">Urgente</option></Select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">Vencimiento</label>
+              <CleanInput name="due_date" type="date" defaultValue={date} />
+            </div>
           </div>
         </div>
-        <div>
-          <label className="mb-1.5 block text-xs font-medium text-slate-700">Descripción</label>
-          <textarea name="description" rows={3} placeholder="Detalles opcionales…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
+        <div className="border-t border-slate-100 pt-5">
+          <TaskExtras value={extras} onChange={(value) => { setExtras(value); setDirty(true); }} onError={(message) => toast(message, 'error')} />
         </div>
         {create.isError && <ErrorState message={create.error instanceof Error ? create.error.message : 'No se pudo crear la tarea.'} />}
-        <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-          <button type="button" onClick={onClose} className="rounded-xl px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100">Cancelar</button>
-          <LoadingButton type="submit" pending={create.isPending} pendingLabel="Creando…" className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60">Crear tarea</LoadingButton>
-        </div>
       </form>
-    </Modal>
+    </CleanModal>
   );
 }
 
@@ -580,7 +612,7 @@ export function CalendarPage() {
       <DayPanel date={selectedDate} events={selectedDate ? (eventsByDate[selectedDate] ?? []) : []} onClose={() => setSelectedDate(null)} onCreate={(date) => { setSelectedDate(null); setCreateDate(date); }} onOpenEvent={(event) => { setSelectedDate(null); setSelectedEvent(event); }} />
       <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} onReschedule={(date) => { if (!selectedEvent) return; reschedule.mutate({ taskId: selectedEvent.id, dueDate: date, fromDate: selectedEvent.date }); setSelectedEvent(null); }} rescheduling={reschedule.isPending} />
       <OverdueModal open={overdueOpen} events={filteredOverdue} onClose={() => setOverdueOpen(false)} onOpenEvent={(event) => { setOverdueOpen(false); setSelectedEvent(event); }} />
-      <CreateTaskModal date={createDate} projects={data?.projects ?? []} defaultProjectId={projectId} onClose={() => setCreateDate(null)} onCreated={refresh} />
+      <CreateTaskModal key={createDate ?? 'closed'} date={createDate} projects={data?.projects ?? []} defaultProjectId={projectId} onClose={() => setCreateDate(null)} onCreated={refresh} />
     </div>
   );
 }
