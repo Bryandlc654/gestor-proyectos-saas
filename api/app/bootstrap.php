@@ -173,6 +173,8 @@ if ($avatar !== '' && is_file(__DIR__ . '/../../' . ltrim($avatar, '/'))) {
 }
 $logo = (string)($agency['logo'] ?? '');
 $logoUrl = ($logo !== '' && is_file(__DIR__ . '/../../' . ltrim($logo, '/'))) ? '/' . ltrim($logo, '/') : null;
+$logoIcon = (string)($agency['logo_icon'] ?? '');
+$logoIconUrl = ($logoIcon !== '' && is_file(__DIR__ . '/../../' . ltrim($logoIcon, '/'))) ? '/' . ltrim($logoIcon, '/') : null;
 
 appJson([
     'user' => [
@@ -187,6 +189,7 @@ appJson([
         'id' => $agencyId,
         'name' => $agency['name'],
         'logoUrl' => $logoUrl,
+        'logoIconUrl' => $logoIconUrl,
     ],
     'csrfToken' => csrf_token(),
     'modules' => $modules,

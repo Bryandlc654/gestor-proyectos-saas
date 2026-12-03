@@ -11,6 +11,8 @@ export interface Agency {
   id: number;
   name: string;
   logoUrl: string | null;
+  /** Versión icono (cuadrada) para el menú lateral cerrado. */
+  logoIconUrl: string | null;
 }
 
 export interface NavItem {
@@ -598,7 +600,7 @@ export interface SettingsData {
   twoFactorEnabled: boolean;
   taskStatuses: Array<{ key: string; label: string; kind: string }>;
   taskStatusDefaults: string[];
-  branding: null | { name: string; slug: string; logoUrl: string | null };
+  branding: null | { name: string; slug: string; logoUrl: string | null; logoIconUrl: string | null };
   appUrl: string;
 }
 
