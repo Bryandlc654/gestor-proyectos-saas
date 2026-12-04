@@ -102,12 +102,12 @@ export function AppShell() {
   }, [location.pathname, groups]);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-800">
+    <div className="flex h-screen overflow-hidden bg-[#eef1f6] text-slate-800">
       {mobileOpen && <button type="button" aria-label="Cerrar menú" className="fixed inset-0 z-30 bg-slate-900/30 md:hidden" onClick={() => setMobileOpen(false)} />}
 
       <aside
         id="main-sidebar"
-        className={clsx('fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-slate-200/70 bg-white transition-all duration-300 md:static md:translate-x-0', mobileOpen ? 'translate-x-0' : '-translate-x-full', collapsed && 'sidebar-collapsed')}
+        className={clsx('fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-[#eef1f6] transition-all duration-300 md:static md:translate-x-0', mobileOpen ? 'translate-x-0' : '-translate-x-full', collapsed && 'sidebar-collapsed')}
       >
         <div className="sidebar-header flex h-16 items-center justify-between px-4 transition-all">
           <a href="/app/dashboard" className="flex min-w-0 items-center gap-2.5" title={bootstrap.agency.name}>
@@ -128,8 +128,8 @@ export function AppShell() {
             )}
           </a>
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => setCollapsed((value) => !value)} className="sidebar-toggle-collapse hidden items-center justify-center rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 md:flex" title="Colapsar menú lateral"><PanelLeftClose className="h-4 w-4" /></button>
-            <button type="button" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 md:hidden" onClick={() => setMobileOpen(false)}><X className="h-5 w-5" /></button>
+            <button type="button" onClick={() => setCollapsed((value) => !value)} className="sidebar-toggle-collapse hidden items-center justify-center rounded-md p-1.5 text-slate-400 transition hover:bg-white/70 hover:text-slate-700 md:flex" title="Colapsar menú lateral"><PanelLeftClose className="h-4 w-4" /></button>
+            <button type="button" className="rounded-md p-1 text-slate-400 hover:bg-white/70 md:hidden" onClick={() => setMobileOpen(false)}><X className="h-5 w-5" /></button>
           </div>
         </div>
 
@@ -138,8 +138,8 @@ export function AppShell() {
             {standalone.map((item) => {
               const to = item.href.replace(/^\/app/, '') || '/';
               return (
-                <NavLink key={item.module} to={to} title={item.label} className={({ isActive }) => clsx('sidebar-nav-item flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors', isActive ? 'bg-brand-50 font-medium text-brand-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900')}>
-                  {({ isActive }) => <><DynamicIcon name={item.icon} className={clsx('h-[18px] w-[18px] flex-shrink-0', isActive ? 'text-brand-600' : 'text-slate-400')} /><span className="sidebar-text truncate">{item.label}</span></>}
+                <NavLink key={item.module} to={to} title={item.label} className={({ isActive }) => clsx('sidebar-nav-item flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors', isActive ? 'bg-white font-medium text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]' : 'text-slate-600 hover:bg-white/70 hover:text-slate-900')}>
+                  {({ isActive }) => <><DynamicIcon name={item.icon} className={clsx('h-[18px] w-[18px] flex-shrink-0', isActive ? 'text-slate-900' : 'text-slate-500')} /><span className="sidebar-text truncate">{item.label}</span></>}
                 </NavLink>
               );
             })}
@@ -149,17 +149,17 @@ export function AppShell() {
               const groupActive = group.items.some((item) => location.pathname === item.href.replace(/^\/app/, ''));
               return (
                 <div key={group.key} className="sidebar-group">
-                  <button type="button" onClick={() => setOpenGroup(isOpen ? '' : group.key)} aria-expanded={isOpen} className={clsx('sidebar-nav-item sidebar-group-toggle flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors', groupActive ? 'bg-slate-50 font-medium text-slate-900' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900')} title={group.label}>
-                    <DynamicIcon name={group.icon ?? group.items[0]?.icon ?? 'FolderKanban'} className={clsx('h-[18px] w-[18px] flex-shrink-0', groupActive ? 'text-brand-600' : 'text-slate-400')} />
+                  <button type="button" onClick={() => setOpenGroup(isOpen ? '' : group.key)} aria-expanded={isOpen} className={clsx('sidebar-nav-item sidebar-group-toggle flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors', groupActive ? 'font-medium text-slate-900' : 'text-slate-600 hover:bg-white/70 hover:text-slate-900')} title={group.label}>
+                    <DynamicIcon name={group.icon ?? group.items[0]?.icon ?? 'FolderKanban'} className={clsx('h-[18px] w-[18px] flex-shrink-0', groupActive ? 'text-slate-900' : 'text-slate-500')} />
                     <span className="sidebar-text truncate">{group.label}</span>
-                    <ChevronDown className={clsx('sidebar-group-chevron ml-auto h-4 w-4 flex-shrink-0', groupActive ? 'text-brand-500' : 'text-slate-400')} />
+                    <ChevronDown className={clsx('sidebar-group-chevron ml-auto h-4 w-4 flex-shrink-0', groupActive ? 'text-slate-500' : 'text-slate-400')} />
                   </button>
-                  <div className={clsx('sidebar-group-panel ml-5 mt-1 space-y-0.5 border-l border-slate-200/80 pl-3', !isOpen && 'hidden')} role="group" aria-label={group.label}>
+                  <div className={clsx('sidebar-group-panel ml-5 mt-1 space-y-0.5 border-l border-slate-300/50 pl-3', !isOpen && 'hidden')} role="group" aria-label={group.label}>
                     {group.items.map((item) => {
                       const to = item.href.replace(/^\/app/, '') || '/';
                       return (
-                        <NavLink key={item.module} to={to} title={item.label} className={({ isActive }) => clsx('sidebar-nav-subitem flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors', isActive ? 'bg-brand-50 font-medium text-brand-700' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900')}>
-                          {({ isActive }) => <><DynamicIcon name={item.icon} className={clsx('h-4 w-4 flex-shrink-0', isActive ? 'text-brand-600' : 'text-slate-400')} /><span className="truncate">{item.label}</span></>}
+                        <NavLink key={item.module} to={to} title={item.label} className={({ isActive }) => clsx('sidebar-nav-subitem flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] transition-colors', isActive ? 'bg-white font-medium text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]' : 'text-slate-600 hover:bg-white/70 hover:text-slate-900')}>
+                          {({ isActive }) => <><DynamicIcon name={item.icon} className={clsx('h-4 w-4 flex-shrink-0', isActive ? 'text-slate-900' : 'text-slate-500')} /><span className="truncate">{item.label}</span></>}
                         </NavLink>
                       );
                     })}
@@ -171,24 +171,24 @@ export function AppShell() {
 
           <div>
             <div className="mb-1.5 flex items-center justify-between px-3">
-              <p className="sidebar-section-title text-xs font-medium text-slate-400">Proyectos</p>
+              <p className="sidebar-section-title text-xs font-medium text-slate-500">Proyectos</p>
               {(bootstrap.user.role === 'admin' || bootstrap.user.role === 'project_manager') && (
-                <Link to="/projects?new=1" title="Nuevo proyecto" className="sidebar-section-title rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900"><Plus className="h-3.5 w-3.5" /></Link>
+                <Link to="/projects?new=1" title="Nuevo proyecto" className="sidebar-section-title rounded p-0.5 text-slate-400 transition-colors hover:bg-white/70 hover:text-slate-900"><Plus className="h-3.5 w-3.5" /></Link>
               )}
             </div>
-            <div className="sidebar-divider-collapsed mx-auto my-2 h-px w-6 bg-slate-200" />
+            <div className="sidebar-divider-collapsed mx-auto my-2 h-px w-6 bg-slate-300/60" />
 
             {bootstrap.projectsGroups.map((group) => (
               <div key={group.key} className="sidebar-agency-group">
-                <button type="button" onClick={() => setProjectGroups((current) => ({ ...current, [group.key]: !current[group.key] }))} aria-expanded={projectGroups[group.key]} className="sidebar-agency-toggle mb-1 flex w-full items-center gap-1.5 rounded-md px-3 pt-1 text-left transition-colors hover:bg-slate-50" title={group.name}>
-                  <span className="sidebar-agency-badge h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[11px] font-semibold text-slate-600" aria-hidden="true">{group.name.slice(0, 1).toUpperCase()}</span>
-                  <span className="sidebar-section-title truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400">{group.name}{group.shared ? ' · compartida' : ''}</span>
-                  <span className="sidebar-section-title flex-shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-400">{group.projects.length}</span>
+                <button type="button" onClick={() => setProjectGroups((current) => ({ ...current, [group.key]: !current[group.key] }))} aria-expanded={projectGroups[group.key]} className="sidebar-agency-toggle mb-1 flex w-full items-center gap-1.5 rounded-md px-3 pt-1 text-left transition-colors hover:bg-white/70" title={group.name}>
+                  <span className="sidebar-agency-badge h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-white text-[11px] font-semibold text-slate-600" aria-hidden="true">{group.name.slice(0, 1).toUpperCase()}</span>
+                  <span className="sidebar-section-title truncate text-xs font-medium text-slate-500">{group.name}{group.shared ? ' · compartida' : ''}</span>
+                  <span className="sidebar-section-title flex-shrink-0 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-slate-500">{group.projects.length}</span>
                   <ChevronDown className="sidebar-agency-chevron ml-auto h-3.5 w-3.5 flex-shrink-0 text-slate-400" />
                 </button>
                 <nav className={clsx('sidebar-agency-panel flex flex-col items-stretch space-y-0.5', !projectGroups[group.key] && 'hidden')}>
                   {group.projects.map((project) => (
-                    <NavLink key={project.id} to={`/projects/${project.id}`} title={project.completed ? `${project.name} · Todas las tareas completadas` : project.name} className={({ isActive }) => clsx('sidebar-nav-subitem flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors', isActive ? 'bg-brand-50 font-medium text-brand-700' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900')}>
+                    <NavLink key={project.id} to={`/projects/${project.id}`} title={project.completed ? `${project.name} · Todas las tareas completadas` : project.name} className={({ isActive }) => clsx('sidebar-nav-subitem flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] transition-colors', isActive ? 'bg-white font-medium text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]' : 'text-slate-600 hover:bg-white/70 hover:text-slate-900')}>
                       <span className={clsx('sidebar-project-icon relative flex h-[18px] w-[18px] flex-shrink-0 items-center justify-center', project.completed && 'sidebar-project-complete')}>
                         <span className="sidebar-project-dot h-2 w-2 rounded-full" style={{ backgroundColor: project.color }} />
                         <span className="sidebar-project-initial" style={{ backgroundColor: project.color }} aria-hidden="true">{project.name.slice(0, 1).toUpperCase()}</span>
@@ -207,30 +207,30 @@ export function AppShell() {
           </div>
         </div>
 
-        <div className="border-t border-slate-100 p-3">
+        <div className="p-3">
           <div className="sidebar-toggle-expand mb-2 w-full justify-center">
-            <button type="button" onClick={() => setCollapsed(false)} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-900" title="Expandir menú lateral"><PanelLeftOpen className="h-4 w-4" /></button>
+            <button type="button" onClick={() => setCollapsed(false)} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-white/70 hover:text-slate-900" title="Expandir menú lateral"><PanelLeftOpen className="h-4 w-4" /></button>
           </div>
           <div className="sidebar-footer-card">
             <div className="sidebar-footer-inner flex w-full items-center justify-between gap-2 px-1">
-              <a href="/app/settings" className="flex min-w-0 items-center gap-2.5 rounded-lg p-0.5 transition hover:bg-slate-50" title="Editar mi perfil">
-                <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-xs font-medium text-slate-700">
+              <a href="/app/settings" className="flex min-w-0 items-center gap-2.5 rounded-xl p-1 transition hover:bg-white/70" title="Editar mi perfil">
+                <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-white text-xs font-medium text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.06)]">
                   {bootstrap.user.avatarUrl ? <img src={bootstrap.user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initials(bootstrap.user.name)}
                 </span>
                 <span className="sidebar-text min-w-0">
                   <span className="block truncate text-[13px] font-medium leading-tight text-slate-900">{bootstrap.user.name}</span>
-                  <span className="block truncate text-xs text-slate-400">{bootstrap.user.roleLabel}</span>
+                  <span className="block truncate text-xs text-slate-500">{bootstrap.user.roleLabel}</span>
                 </span>
               </a>
-              <a href="/app/settings" title="Configuración" className="flex-shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900"><Settings className="h-4 w-4" /></a>
-              <a href="/logout" title="Cerrar sesión" className="flex-shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900"><LogOut className="h-4 w-4" /></a>
+              <a href="/app/settings" title="Configuración" className="flex-shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/70 hover:text-slate-900"><Settings className="h-4 w-4" /></a>
+              <a href="/logout" title="Cerrar sesión" className="flex-shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/70 hover:text-slate-900"><LogOut className="h-4 w-4" /></a>
             </div>
           </div>
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="hidden h-14 flex-shrink-0 items-center border-b border-slate-200/70 bg-white/90 backdrop-blur md:flex">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white md:my-2 md:mr-2 md:rounded-[1.75rem] md:border md:border-slate-200/60 md:shadow-[0_1px_3px_rgba(15,23,42,0.06),0_8px_24px_-12px_rgba(15,23,42,0.08)]">
+        <header className="hidden h-14 flex-shrink-0 items-center border-b border-slate-100 bg-white md:flex">
           <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-8">
             <GlobalSearch />
             <NotificationBell />
