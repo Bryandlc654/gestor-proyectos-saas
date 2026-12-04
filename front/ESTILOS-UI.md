@@ -137,6 +137,7 @@ con avatar). Entre controles de una barra: `gap-2`.
    selección múltiple; detalle de tarea y modal de nueva tarea).
 5. CRM ✅ (`/crm`: KPI con icono neutro, pestañas con contador, buscador y barra del pipeline en la tarjeta,
    tablero, lista, previsión, modales de oportunidad/empresa/contacto/actividad; ficha de empresa).
-6. Siguientes candidatos: Cotizaciones.
-7. Al migrar un módulo, no tocar los componentes compartidos antiguos (`components/ui.tsx`) hasta que
+6. Cotizaciones ✅ (listado con pipeline y tabla, detalle y formulario).
+7. Siguientes candidatos: Finanzas, Contratos recurrentes, Briefs.
+8. Al migrar un módulo, no tocar los componentes compartidos antiguos (`components/ui.tsx`) hasta que
    la mayoría de módulos use `clean.tsx`; después, unificar.
