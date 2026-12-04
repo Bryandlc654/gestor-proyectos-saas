@@ -135,6 +135,8 @@ con avatar). Entre controles de una barra: `gap-2`.
    `features/projects/project/shared.tsx`) ya siguen esta guía; el cronograma (Gantt) conserva su densidad.
 4. Tareas ✅ (`/tasks`: pestañas rápidas con contador, filtros en la tarjeta, tablero, lista, barra de
    selección múltiple; detalle de tarea y modal de nueva tarea).
-5. Siguientes candidatos: listados con la misma forma (Clientes/CRM, Cotizaciones).
-6. Al migrar un módulo, no tocar los componentes compartidos antiguos (`components/ui.tsx`) hasta que
+5. CRM ✅ (`/crm`: KPI con icono neutro, pestañas con contador, buscador y barra del pipeline en la tarjeta,
+   tablero, lista, previsión, modales de oportunidad/empresa/contacto/actividad; ficha de empresa).
+6. Siguientes candidatos: Cotizaciones.
+7. Al migrar un módulo, no tocar los componentes compartidos antiguos (`components/ui.tsx`) hasta que
    la mayoría de módulos use `clean.tsx`; después, unificar.
