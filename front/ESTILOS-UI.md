@@ -139,6 +139,7 @@ con avatar). Entre controles de una barra: `gap-2`.
    tablero, lista, previsión, modales de oportunidad/empresa/contacto/actividad; ficha de empresa).
 6. Cotizaciones ✅ (listado con pipeline y tabla, detalle y formulario).
 7. Finanzas ✅ (`/finance`: cobros y pagos, pestañas con contador, filtros en tarjeta, modales de cuentas y pagos).
-8. Siguientes candidatos: Caja, Contratos recurrentes, Briefs.
-9. Al migrar un módulo, no tocar los componentes compartidos antiguos (`components/ui.tsx`) hasta que
+8. Caja ✅ (`/cash`: movimientos, categorías, cuentas y automatización; modales de alta).
+9. Siguientes candidatos: Contratos recurrentes, Briefs.
+10. Al migrar un módulo, no tocar los componentes compartidos antiguos (`components/ui.tsx`) hasta que
    la mayoría de módulos use `clean.tsx`; después, unificar.
