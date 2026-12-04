@@ -91,6 +91,28 @@ function appJson(mixed $data, int $status = 200): never
     exit;
 }
 
+/**
+ * Responsables de una tarea enviados como `assigned_user_ids` (ids separados por comas, en orden)
+ * o, por compatibilidad, como un único `assigned_user_id`. Sin repetidos y como máximo 10.
+ *
+ * @return list<int>
+ */
+function appAssigneeIds(): array
+{
+    $raw = $_POST['assigned_user_ids'] ?? ($_POST['assigned_user_id'] ?? '');
+    $ids = [];
+    foreach (is_array($raw) ? $raw : explode(',', (string)$raw) as $value) {
+        $id = (int)trim((string)$value);
+        if ($id > 0 && !in_array($id, $ids, true)) {
+            $ids[] = $id;
+        }
+    }
+    if (count($ids) > \App\Controller\TaskController::MAX_ASSIGNEES) {
+        appJson(['error' => 'Una tarea admite como máximo ' . \App\Controller\TaskController::MAX_ASSIGNEES . ' responsables.'], 422);
+    }
+    return $ids;
+}
+
 function appMethod(string $method): void
 {
     if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') !== strtoupper($method)) {

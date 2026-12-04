@@ -141,7 +141,7 @@ export function PreviewModal({ title, subtitle, file, linkUrl, initial, onClose,
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 backdrop-blur-xs sm:p-4" onClick={onClose}>
-      <div ref={ref} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Vista previa: ${title}`} className="flex h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl">
+      <div ref={ref} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Vista previa: ${title}`} className="flex h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xl">
         <div className="flex items-center gap-2 border-b border-slate-100 bg-slate-50/50 px-3 py-3 sm:gap-3 sm:px-5">
           {(onPrev !== undefined || onNext !== undefined) && (
             <div className="flex flex-shrink-0 items-center gap-0.5">
@@ -155,21 +155,21 @@ export function PreviewModal({ title, subtitle, file, linkUrl, initial, onClose,
             {subtitle && <p className="truncate text-[11px] text-slate-400">{subtitle}</p>}
           </div>
           {sources.length > 1 && (
-            <div className="flex flex-shrink-0 rounded-xl bg-slate-100 p-0.5 text-[11px] font-semibold" role="tablist">
+            <div className="flex flex-shrink-0 rounded-full bg-slate-100 p-1 text-xs font-medium" role="tablist">
               {sources.map((item) => (
-                <button key={item} type="button" role="tab" aria-selected={source === item} onClick={() => setSource(item)} className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 transition ${source === item ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}>
+                <button key={item} type="button" role="tab" aria-selected={source === item} onClick={() => setSource(item)} className={`inline-flex items-center gap-1 rounded-full px-3 py-1 transition ${source === item ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
                   {item === 'file' ? <><FileText className="h-3 w-3" />Archivo</> : <><Link2 className="h-3 w-3" />Enlace</>}
                 </button>
               ))}
             </div>
           )}
           {source === 'file' && file?.downloadUrl && (
-            <a href={file.downloadUrl} className="hidden flex-shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 sm:inline-flex" title="Descargar"><Download className="h-3.5 w-3.5" />Descargar</a>
+            <a href={file.downloadUrl} className="hidden h-7 flex-shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25" title="Descargar"><Download className="h-3.5 w-3.5" />Descargar</a>
           )}
           {source === 'link' && linkUrl && (
-            <a href={linkUrl} target="_blank" rel="noreferrer" className="hidden flex-shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 sm:inline-flex" title="Abrir en una pestaña nueva"><ExternalLink className="h-3.5 w-3.5" />Abrir</a>
+            <a href={linkUrl} target="_blank" rel="noreferrer" className="hidden h-7 flex-shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25" title="Abrir en una pestaña nueva"><ExternalLink className="h-3.5 w-3.5" />Abrir</a>
           )}
-          <button type="button" onClick={onClose} className="flex-shrink-0 rounded-lg p-1 text-slate-400 hover:text-slate-600" aria-label="Cerrar"><X className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} className="flex-shrink-0 rounded-full p-1 text-slate-400 hover:text-slate-600" aria-label="Cerrar"><X className="h-5 w-5" /></button>
         </div>
         <div className="min-h-0 flex-1 bg-slate-100/60">
           {source === 'file' && file ? <FilePreview key={file.previewUrl ?? file.name} file={file} /> : <LinkPreview key={linkUrl ?? ''} url={linkUrl ?? ''} />}
@@ -194,7 +194,7 @@ function FilePreview({ file }: { file: PreviewFile }) {
       icon={<FileText className="h-10 w-10 text-slate-300" />}
       title={file.name}
       detail={`${file.size !== null ? `${formatBytes(file.size)} · ` : ''}Este formato (Word, Excel, PowerPoint, ZIP…) no se puede mostrar en el navegador. Descárgalo para abrirlo.`}
-      action={file.downloadUrl ? <a href={file.downloadUrl} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700"><Download className="h-4 w-4" />Descargar archivo</a> : null}
+      action={file.downloadUrl ? <a href={file.downloadUrl} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Download className="h-4 w-4" />Descargar archivo</a> : null}
     />
   );
 }
@@ -234,7 +234,7 @@ function LinkPreview({ url }: { url: string }) {
       icon={<Globe className="h-10 w-10 text-slate-300" />}
       title={host}
       detail={<>Este sitio no permite mostrarse dentro de la app.<span className="mt-1 block break-all text-slate-400">{url}</span></>}
-      action={<a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700"><ExternalLink className="h-4 w-4" />Abrir enlace</a>}
+      action={<a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><ExternalLink className="h-4 w-4" />Abrir enlace</a>}
     />
   );
 }

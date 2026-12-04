@@ -16,36 +16,36 @@ import {
   Plus,
   Receipt,
   RotateCcw,
-  Search,
   Trash2,
   Wallet,
   X,
 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Card, ErrorState, Input, Select, Skeleton } from '../../components/ui';
+import { ErrorState, Select, Skeleton } from '../../components/ui';
+import { Callout, CleanButton, CleanCard as Card, CleanInput as Input, IconButton, SearchField, UnderlineTabs } from '../../components/clean';
 import { useConfirm, useDialog, useToast, LoadingButton } from '../../components/feedback';
 import { apiGet, apiPost } from '../../lib/api';
 import { formatDate, formatMoney, formatTotals } from '../../lib/format';
 import type { FinanceData } from '../../types';
 
 const INVOICE_STATUS_META: Record<string, { label: string; className: string }> = {
-  pendiente: { label: 'Pendiente', className: 'bg-amber-50 text-amber-700 border-amber-200' },
-  parcial: { label: 'Parcial', className: 'bg-sky-50 text-sky-700 border-sky-200' },
-  pagada: { label: 'Cobrada', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  anulada: { label: 'Anulada', className: 'bg-slate-100 text-slate-500 border-slate-200' },
+  pendiente: { label: 'Pendiente', className: 'bg-amber-50 text-amber-700' },
+  parcial: { label: 'Parcial', className: 'bg-sky-50 text-sky-700' },
+  pagada: { label: 'Cobrada', className: 'bg-emerald-50 text-emerald-700' },
+  anulada: { label: 'Anulada', className: 'bg-slate-100 text-slate-500' },
 };
 
 const PAYABLE_STATUS_META: Record<string, { label: string; className: string }> = {
-  pendiente: { label: 'Pendiente', className: 'bg-amber-50 text-amber-700 border-amber-200' },
-  parcial: { label: 'Parcial', className: 'bg-sky-50 text-sky-700 border-sky-200' },
-  pagada: { label: 'Pagada', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  anulada: { label: 'Anulada', className: 'bg-slate-100 text-slate-500 border-slate-200' },
+  pendiente: { label: 'Pendiente', className: 'bg-amber-50 text-amber-700' },
+  parcial: { label: 'Parcial', className: 'bg-sky-50 text-sky-700' },
+  pagada: { label: 'Pagada', className: 'bg-emerald-50 text-emerald-700' },
+  anulada: { label: 'Anulada', className: 'bg-slate-100 text-slate-500' },
 };
 
 const PAYABLE_KIND_META: Record<string, { label: string; className: string }> = {
-  direct: { label: 'Gasto directo', className: 'bg-slate-100 text-slate-600 border-slate-200' },
-  collaborator: { label: 'Colaborador', className: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  direct: { label: 'Gasto directo', className: 'bg-slate-100 text-slate-600' },
+  collaborator: { label: 'Colaborador', className: 'bg-violet-50 text-violet-700' },
 };
 
 const PAYMENT_METHODS = ['Transferencia', 'Efectivo', 'Tarjeta', 'Cheque', 'Otro'];
@@ -159,35 +159,32 @@ export function FinancePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-base font-semibold tracking-tight text-slate-900 sm:text-lg">Cobros y pagos</h1>
-          <p className="hidden text-[11px] text-slate-400 sm:block">Cuentas por cobrar y por pagar de la agencia</p>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Cobros y pagos</h1>
+          <p className="mt-1 text-sm text-slate-500">Cuentas por cobrar y por pagar de la agencia</p>
         </div>
         {tab === 'cobrar' ? (
-          <button type="button" onClick={() => { setReceivableCurrency('USD'); setReceivableOpen(true); }} className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-brand-500/25 transition hover:bg-brand-700 sm:text-sm">
-            <Plus className="h-4 w-4" />
+          <CleanButton icon={<Plus className="h-4 w-4" />} aria-haspopup="dialog" onClick={() => { setReceivableCurrency('USD'); setReceivableOpen(true); }}>
             <span className="hidden sm:inline">Nueva cuenta por cobrar</span>
             <span className="sm:hidden">Nueva</span>
-          </button>
+          </CleanButton>
         ) : (
-          <button type="button" onClick={() => { setEditingPayable(null); setPayableKind('direct'); setPayableCurrency('USD'); setPayableOpen(true); }} className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-brand-500/25 transition hover:bg-brand-700 sm:text-sm">
-            <Plus className="h-4 w-4" />
+          <CleanButton icon={<Plus className="h-4 w-4" />} aria-haspopup="dialog" onClick={() => { setEditingPayable(null); setPayableKind('direct'); setPayableCurrency('USD'); setPayableOpen(true); }}>
             <span className="hidden sm:inline">Nueva cuenta por pagar</span>
             <span className="sm:hidden">Nueva</span>
-          </button>
+          </CleanButton>
         )}
       </div>
 
       {tab === 'cobrar' && stats.receivables.countOverdue > 0 && (
-        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
-          <span>Tienes {stats.receivables.countOverdue} factura{stats.receivables.countOverdue === 1 ? '' : 's'} vencida{stats.receivables.countOverdue === 1 ? '' : 's'} por cobrar.</span>
-        </div>
+        <Callout tone="amber" icon={<AlertTriangle className="h-4 w-4" />}>
+          Tienes {stats.receivables.countOverdue} factura{stats.receivables.countOverdue === 1 ? '' : 's'} vencida{stats.receivables.countOverdue === 1 ? '' : 's'} por cobrar.
+        </Callout>
       )}
       {tab === 'pagar' && stats.payables.countOverdue > 0 && (
-        <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
-          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+        <div className="flex gap-3 rounded-2xl bg-rose-50 p-4 text-xs leading-relaxed text-rose-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 opacity-80" />
           <span>Tienes {stats.payables.countOverdue} cuenta{stats.payables.countOverdue === 1 ? '' : 's'} por pagar vencida{stats.payables.countOverdue === 1 ? '' : 's'}.</span>
         </div>
       )}
@@ -196,79 +193,76 @@ export function FinancePage() {
         <Card className="p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-slate-500">Por cobrar</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600"><ArrowDownLeft className="h-4 w-4" /></span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500"><ArrowDownLeft className="h-4 w-4" /></span>
           </div>
           <p className="mt-2 text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">{formatTotals(stats.receivables.pending)}</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">{stats.receivables.countPending} factura{stats.receivables.countPending === 1 ? '' : 's'} pendiente{stats.receivables.countPending === 1 ? '' : 's'}</p>
+          <p className="mt-0.5 text-xs text-slate-500">{stats.receivables.countPending} factura{stats.receivables.countPending === 1 ? '' : 's'} pendiente{stats.receivables.countPending === 1 ? '' : 's'}</p>
         </Card>
         <Card className="p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-slate-500">Vencido por cobrar</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600"><Clock className="h-4 w-4" /></span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Clock className="h-4 w-4" /></span>
           </div>
           <p className="mt-2 text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">{formatTotals(stats.receivables.overdue)}</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">{stats.receivables.countOverdue} vencida{stats.receivables.countOverdue === 1 ? '' : 's'}</p>
+          <p className="mt-0.5 text-xs text-slate-500">{stats.receivables.countOverdue} vencida{stats.receivables.countOverdue === 1 ? '' : 's'}</p>
         </Card>
         <Card className="p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-slate-500">Por pagar</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600"><ArrowUpRight className="h-4 w-4" /></span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500"><ArrowUpRight className="h-4 w-4" /></span>
           </div>
           <p className="mt-2 text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">{formatTotals(stats.payables.outstanding)}</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">{stats.payables.countOpen} cuenta{stats.payables.countOpen === 1 ? '' : 's'} pendiente{stats.payables.countOpen === 1 ? '' : 's'}</p>
+          <p className="mt-0.5 text-xs text-slate-500">{stats.payables.countOpen} cuenta{stats.payables.countOpen === 1 ? '' : 's'} pendiente{stats.payables.countOpen === 1 ? '' : 's'}</p>
         </Card>
         <Card className="p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-slate-500">Vencido por pagar</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600"><AlertTriangle className="h-4 w-4" /></span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500"><AlertTriangle className="h-4 w-4" /></span>
           </div>
           <p className="mt-2 text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">{formatTotals(stats.payables.overdue)}</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">{stats.payables.countOverdue} vencida{stats.payables.countOverdue === 1 ? '' : 's'}</p>
+          <p className="mt-0.5 text-xs text-slate-500">{stats.payables.countOverdue} vencida{stats.payables.countOverdue === 1 ? '' : 's'}</p>
         </Card>
       </div>
 
-      <div className="flex w-fit items-center gap-1.5 rounded-xl bg-slate-100/80 p-1">
-        <button type="button" onClick={() => switchTab('cobrar')} className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${tab === 'cobrar' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>
-          <ArrowDownLeft className="h-3.5 w-3.5" />
-          Por cobrar
-          <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">{stats.receivables.countPending}</span>
-        </button>
-        <button type="button" onClick={() => switchTab('pagar')} className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${tab === 'pagar' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>
-          <ArrowUpRight className="h-3.5 w-3.5" />
-          Por pagar
-          <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">{stats.payables.countOpen}</span>
-        </button>
-      </div>
-
-      <form className="flex w-full flex-col items-center gap-3 md:flex-row" onSubmit={(event) => event.preventDefault()}>
-        <div className="relative w-full flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={tab === 'cobrar' ? 'Buscar factura, cliente, concepto o proyecto...' : 'Buscar proveedor, concepto o proyecto...'} className="pl-10 text-xs sm:text-sm" />
+      <Card>
+        <div className="px-5 pt-4">
+          <UnderlineTabs
+            items={[
+              { key: 'cobrar', label: 'Por cobrar', count: stats.receivables.countPending },
+              { key: 'pagar', label: 'Por pagar', count: stats.payables.countOpen },
+            ]}
+            value={tab}
+            onChange={(key) => switchTab(key)}
+          />
         </div>
-        <Select value={projectId} onChange={(event) => { setProjectId(event.target.value); setPage(1); }} className="w-full max-w-[210px] truncate">
-          <option value="">Todos los proyectos</option>
-          {data.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-        </Select>
-        <Select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} className="w-full md:w-auto">
-          <option value="todas">Todos los estados</option>
-          <option value="pendientes">Pendientes</option>
-          <option value="parciales">Parciales</option>
-          <option value="vencidas">Vencidas</option>
-          <option value="pagadas">{tab === 'cobrar' ? 'Cobradas' : 'Pagadas'}</option>
-          {tab === 'cobrar' && <option value="anuladas">Anuladas</option>}
-        </Select>
-        <button type="submit" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 md:w-auto">Filtrar</button>
-        {filtered && <button type="button" onClick={() => { setSearch(''); setStatus('todas'); setProjectId(''); setPage(1); }} className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800">Limpiar</button>}
-      </form>
+        <div className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center">
+          <SearchField value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder={tab === 'cobrar' ? 'Buscar factura, cliente, concepto o proyecto' : 'Buscar proveedor, concepto o proyecto'} className="w-full lg:flex-1" />
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:items-center">
+            <Select value={projectId} onChange={(event) => { setProjectId(event.target.value); setPage(1); }} aria-label="Filtrar por proyecto" className="h-9 truncate rounded-full border-slate-200 bg-white lg:max-w-[210px]">
+              <option value="">Todos los proyectos</option>
+              {data.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+            </Select>
+            <Select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} aria-label="Filtrar por estado" className="h-9 rounded-full border-slate-200 bg-white lg:w-auto">
+              <option value="todas">Todos los estados</option>
+              <option value="pendientes">Pendientes</option>
+              <option value="parciales">Parciales</option>
+              <option value="vencidas">Vencidas</option>
+              <option value="pagadas">{tab === 'cobrar' ? 'Cobradas' : 'Pagadas'}</option>
+              {tab === 'cobrar' && <option value="anuladas">Anuladas</option>}
+            </Select>
+          </div>
+          {filtered && <CleanButton variant="ghost" size="sm" icon={<X className="h-3.5 w-3.5" />} onClick={() => { setSearch(''); setStatus('todas'); setProjectId(''); setPage(1); }}>Limpiar</CleanButton>}
+        </div>
+      </Card>
 
       {tab === 'cobrar' ? (
-        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+        <Card className="overflow-hidden">
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
             <div>
-              <h2 className="text-sm font-semibold text-slate-800">Facturas por cobrar</h2>
-              <p className="mt-0.5 text-[11px] text-slate-400">{data.counts.receivables} facturas registradas · {formatTotals(stats.receivables.paid)} cobrado</p>
+              <h2 className="text-sm font-semibold text-slate-900">Facturas por cobrar</h2>
+              <p className="mt-0.5 text-xs text-slate-500">{data.counts.receivables} facturas registradas · {formatTotals(stats.receivables.paid)} cobrado</p>
             </div>
-            <Link to="/billing" className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 transition hover:text-brand-800">
+            <Link to="/billing" className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-700 transition hover:text-brand-800">
               Ir a facturación <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -276,18 +270,18 @@ export function FinancePage() {
           {data.receivables.length === 0 ? (
             <div className="p-12 text-center">
               <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"><CheckCircle2 className="h-6 w-6" /></div>
-              <h3 className="text-sm font-semibold text-slate-800">Sin facturas en esta vista</h3>
+              <h3 className="text-sm font-semibold text-slate-900">Sin facturas en esta vista</h3>
               <p className="mt-1 text-xs text-slate-500">Crea una cuenta por cobrar o revisa los filtros.</p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <button type="button" onClick={() => setReceivableOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-700"><Plus className="h-3.5 w-3.5" /> Nueva cuenta por cobrar</button>
-                <Link to="/billing" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">Ir a facturación</Link>
+                <button type="button" onClick={() => setReceivableOpen(true)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Plus className="h-3.5 w-3.5" /> Nueva cuenta por cobrar</button>
+                <Link to="/billing" className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25">Ir a facturación</Link>
               </div>
             </div>
           ) : (
             <>
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-xs text-slate-600">
-                  <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-medium text-slate-500">
+                  <thead className="border-b border-slate-100 text-xs font-medium text-slate-500">
                     <tr>
                       <th className="px-4 py-3">Factura</th>
                       <th className="px-4 py-3">Proyecto</th>
@@ -326,7 +320,7 @@ export function FinancePage() {
                               {invoice.dueDate ? (
                                 <>
                                   <span className="text-slate-600">{formatDate(invoice.dueDate)}</span>
-                                  {invoice.overdue && <span className="ml-1 text-[10px] font-semibold text-rose-600">· {invoice.daysOverdue}d</span>}
+                                  {invoice.overdue && <span className="ml-1 text-xs font-semibold text-rose-600">· {invoice.daysOverdue}d</span>}
                                 </>
                               ) : (
                                 <span className="text-slate-400">—</span>
@@ -336,21 +330,21 @@ export function FinancePage() {
                             <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-emerald-700">{invoice.paid > 0 ? formatMoney(invoice.paid, invoice.currency) : <span className="text-slate-300">—</span>}</td>
                             <td className={`whitespace-nowrap px-4 py-3 text-right font-semibold ${balance > 0 ? 'text-slate-800' : 'text-slate-300'}`}>{balance > 0 ? formatMoney(balance, invoice.currency) : '—'}</td>
                             <td className="whitespace-nowrap px-4 py-3">
-                              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${invoice.overdue ? 'bg-rose-50 text-rose-700 border-rose-200' : meta.className}`}>{invoice.overdue ? 'Vencida' : meta.label}</span>
+                              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${invoice.overdue ? 'bg-rose-50 text-rose-700' : meta.className}`}>{invoice.overdue ? 'Vencida' : meta.label}</span>
                             </td>
                             <td className="whitespace-nowrap px-4 py-3 text-right">
                               <div className="inline-flex items-center justify-end gap-1.5">
                                 {invoice.projectId && (
-                                  <Link to={`/projects/${invoice.projectId}?tab=finanzas`} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-brand-50 hover:text-brand-600" title="Ver en el proyecto"><ExternalLink className="h-3.5 w-3.5" /></Link>
+                                  <Link to={`/projects/${invoice.projectId}?tab=finanzas`} className="rounded-full p-1.5 text-slate-400 transition hover:bg-brand-50 hover:text-brand-600" title="Ver en el proyecto"><ExternalLink className="h-3.5 w-3.5" /></Link>
                                 )}
                                 {invoice.status !== 'anulada' && balance > 0 && (
-                                  <button type="button" onClick={() => setInvoicePaymentFor(invoice)} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100" title="Registrar un cobro total o parcial"><Banknote className="h-3 w-3" /> Cobrar</button>
+                                  <button type="button" onClick={() => setInvoicePaymentFor(invoice)} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 px-3 text-xs font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25" title="Registrar un cobro total o parcial"><Banknote className="h-3 w-3" /> Cobrar</button>
                                 )}
                                 {invoice.status === 'pagada' && (
-                                  <button type="button" disabled={changeInvoiceStatus.isPending} onClick={async () => { if (await confirm({ title: 'Reabrir factura', description: 'Se eliminarán todos los cobros registrados y la factura volverá a pendiente.', confirmLabel: 'Reabrir', tone: 'danger' })) changeInvoiceStatus.mutate({ invoiceId: invoice.id, action: 'invoice_pending' }); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50" title="Volver a pendiente"><RotateCcw className="h-3 w-3" /> Reabrir</button>
+                                  <button type="button" disabled={changeInvoiceStatus.isPending} onClick={async () => { if (await confirm({ title: 'Reabrir factura', description: 'Se eliminarán todos los cobros registrados y la factura volverá a pendiente.', confirmLabel: 'Reabrir', tone: 'danger' })) changeInvoiceStatus.mutate({ invoiceId: invoice.id, action: 'invoice_pending' }); }} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25" title="Volver a pendiente"><RotateCcw className="h-3 w-3" /> Reabrir</button>
                                 )}
                                 {invoice.payments.length > 0 && (
-                                  <button type="button" onClick={() => setExpandedInvoice(expandedInvoice === invoice.id ? null : invoice.id)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] font-semibold text-slate-500 transition hover:bg-slate-50" title="Ver historial de cobros">
+                                  <button type="button" onClick={() => setExpandedInvoice(expandedInvoice === invoice.id ? null : invoice.id)} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25" title="Ver historial de cobros">
                                     <History className="h-3 w-3" /> {invoice.payments.length}
                                     <ChevronDown className={`h-3 w-3 transition-transform ${expandedInvoice === invoice.id ? 'rotate-180' : ''}`} />
                                   </button>
@@ -361,9 +355,9 @@ export function FinancePage() {
                           {expandedInvoice === invoice.id && invoice.payments.length > 0 && (
                             <tr className="bg-slate-50/70">
                               <td colSpan={10} className="px-4 py-3">
-                                <div className="mx-auto max-w-2xl divide-y divide-slate-200/70 rounded-xl border border-slate-200 bg-white">
+                                <div className="mx-auto max-w-2xl divide-y divide-slate-100 rounded-2xl border border-slate-200/70 bg-white">
                                   {invoice.payments.map((payment) => (
-                                    <div key={payment.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[11px]">
+                                    <div key={payment.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
                                       <div className="min-w-0">
                                         <p className="font-semibold text-slate-700">{formatMoney(payment.amount, payment.currency)}</p>
                                         <p className="text-slate-400">
@@ -396,23 +390,23 @@ export function FinancePage() {
                     <div key={invoice.id} className="space-y-3 p-4">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-bold text-slate-900">{invoice.number}</p>
-                          <p className="mt-0.5 truncate text-[11px] text-slate-600">{invoice.concept}</p>
-                          <p className="mt-0.5 truncate text-[10px] text-slate-400">{invoice.projectName || 'Sin proyecto'}{invoice.client ? ` · ${invoice.client}` : ''}</p>
+                          <p className="truncate text-xs font-semibold text-slate-900">{invoice.number}</p>
+                          <p className="mt-0.5 truncate text-xs text-slate-600">{invoice.concept}</p>
+                          <p className="mt-0.5 truncate text-xs text-slate-500">{invoice.projectName || 'Sin proyecto'}{invoice.client ? ` · ${invoice.client}` : ''}</p>
                         </div>
-                        <span className={`flex-shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${invoice.overdue ? 'border-rose-200 bg-rose-50 text-rose-700' : meta.className}`}>{invoice.overdue ? 'Vencida' : meta.label}</span>
+                        <span className={`flex-shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${invoice.overdue ? 'bg-rose-50 text-rose-700' : meta.className}`}>{invoice.overdue ? 'Vencida' : meta.label}</span>
                       </div>
-                      <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[10px]">
-                        <div><span className="block text-slate-400">Importe</span><span className="font-bold text-slate-900">{formatMoney(invoice.amount, invoice.currency)}</span></div>
-                        <div><span className="block text-slate-400">Cobrado</span><span className="font-bold text-emerald-700">{formatMoney(invoice.paid, invoice.currency)}</span></div>
-                        <div className="text-right"><span className="block text-slate-400">Saldo</span><span className="font-bold text-slate-800">{formatMoney(balance, invoice.currency)}</span></div>
+                      <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-50 px-3 py-2 text-xs">
+                        <div><span className="block text-slate-400">Importe</span><span className="font-semibold text-slate-900">{formatMoney(invoice.amount, invoice.currency)}</span></div>
+                        <div><span className="block text-slate-400">Cobrado</span><span className="font-semibold text-emerald-700">{formatMoney(invoice.paid, invoice.currency)}</span></div>
+                        <div className="text-right"><span className="block text-slate-400">Saldo</span><span className="font-semibold text-slate-800">{formatMoney(balance, invoice.currency)}</span></div>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[10px] text-slate-400">{invoice.dueDate ? `Vence ${formatDate(invoice.dueDate)}` : 'Sin vencimiento'}{invoice.payments.length > 0 ? ` · ${invoice.payments.length} cobro${invoice.payments.length === 1 ? '' : 's'}` : ''}</span>
+                        <span className="text-xs text-slate-500">{invoice.dueDate ? `Vence ${formatDate(invoice.dueDate)}` : 'Sin vencimiento'}{invoice.payments.length > 0 ? ` · ${invoice.payments.length} cobro${invoice.payments.length === 1 ? '' : 's'}` : ''}</span>
                         <div className="flex items-center gap-1.5">
-                          {invoice.projectId && <Link to={`/projects/${invoice.projectId}?tab=finanzas`} className="rounded-lg border border-slate-200 p-2 text-slate-400" title="Ver proyecto"><ExternalLink className="h-3.5 w-3.5" /></Link>}
-                          {invoice.status !== 'anulada' && balance > 0 && <button type="button" onClick={() => setInvoicePaymentFor(invoice)} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[10px] font-semibold text-emerald-700"><Banknote className="h-3.5 w-3.5" /> Cobrar</button>}
-                          {invoice.status === 'pagada' && <button type="button" disabled={changeInvoiceStatus.isPending} onClick={async () => { if (await confirm({ title: 'Reabrir factura', description: 'Se eliminarán todos los cobros registrados y la factura volverá a pendiente.', confirmLabel: 'Reabrir', tone: 'danger' })) changeInvoiceStatus.mutate({ invoiceId: invoice.id, action: 'invoice_pending' }); }} className="rounded-lg border border-slate-200 p-2 text-slate-500" title="Reabrir"><RotateCcw className="h-3.5 w-3.5" /></button>}
+                          {invoice.projectId && <Link to={`/projects/${invoice.projectId}?tab=finanzas`} className="rounded-full border border-slate-200 p-2 text-slate-400" title="Ver proyecto"><ExternalLink className="h-3.5 w-3.5" /></Link>}
+                          {invoice.status !== 'anulada' && balance > 0 && <button type="button" onClick={() => setInvoicePaymentFor(invoice)} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 px-3 text-xs font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25"><Banknote className="h-3.5 w-3.5" /> Cobrar</button>}
+                          {invoice.status === 'pagada' && <button type="button" disabled={changeInvoiceStatus.isPending} onClick={async () => { if (await confirm({ title: 'Reabrir factura', description: 'Se eliminarán todos los cobros registrados y la factura volverá a pendiente.', confirmLabel: 'Reabrir', tone: 'danger' })) changeInvoiceStatus.mutate({ invoiceId: invoice.id, action: 'invoice_pending' }); }} className="rounded-full border border-slate-200 p-2 text-slate-500" title="Reabrir"><RotateCcw className="h-3.5 w-3.5" /></button>}
                         </div>
                       </div>
                     </div>
@@ -424,23 +418,23 @@ export function FinancePage() {
               </div>
             </>
           )}
-        </section>
+        </Card>
       ) : (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-slate-800">Cuentas por pagar</h2>
-              <p className="mt-0.5 text-[11px] text-slate-400">{data.counts.payables} registradas · {formatTotals(stats.payables.paid)} pagado</p>
+              <h2 className="text-sm font-semibold text-slate-900">Cuentas por pagar</h2>
+              <p className="mt-0.5 text-xs text-slate-500">{data.counts.payables} registradas · {formatTotals(stats.payables.paid)} pagado</p>
             </div>
-            <p className="text-[11px] text-slate-400">{pagination.total} resultado{pagination.total === 1 ? '' : 's'}</p>
+            <p className="text-xs text-slate-500">{pagination.total} resultado{pagination.total === 1 ? '' : 's'}</p>
           </div>
 
           {data.payables.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-12 text-center shadow-2xs">
+            <div className="rounded-2xl border border-slate-200/70 bg-white p-12 text-center shadow-2xs">
               <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600"><Receipt className="h-6 w-6" /></div>
-              <h3 className="text-sm font-semibold text-slate-800">Sin cuentas por pagar</h3>
+              <h3 className="text-sm font-semibold text-slate-900">Sin cuentas por pagar</h3>
               <p className="mb-4 mt-1 text-xs text-slate-500">Registra gastos o facturas de proveedores para controlar sus vencimientos y pagos.</p>
-              <button type="button" onClick={() => { setEditingPayable(null); setPayableKind('direct'); setPayableCurrency('USD'); setPayableOpen(true); }} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-700"><Plus className="h-3.5 w-3.5" /> Nueva cuenta por pagar</button>
+              <button type="button" onClick={() => { setEditingPayable(null); setPayableKind('direct'); setPayableCurrency('USD'); setPayableOpen(true); }} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Plus className="h-3.5 w-3.5" /> Nueva cuenta por pagar</button>
             </div>
           ) : (
             <>
@@ -452,24 +446,24 @@ export function FinancePage() {
                   const kindMeta = PAYABLE_KIND_META[payable.kind] ?? PAYABLE_KIND_META.direct;
                   const balance = Math.max(0, payable.balance);
                   return (
-                    <article key={payable.id} className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5">
+                    <article key={payable.id} className="space-y-3 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-2xs sm:p-5">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${payable.overdue ? 'bg-rose-50 text-rose-700 border-rose-200' : meta.className}`}>{payable.overdue ? 'Vencida' : meta.label}</span>
+                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${payable.overdue ? 'bg-rose-50 text-rose-700' : meta.className}`}>{payable.overdue ? 'Vencida' : meta.label}</span>
                             {payable.category && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">{payable.category}</span>}
-                            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${kindMeta.className}`}>{kindMeta.label}</span>
+                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${kindMeta.className}`}>{kindMeta.label}</span>
                           </div>
-                          <p className="mt-1.5 truncate text-sm font-semibold text-slate-800">{payable.supplier}</p>
+                          <p className="mt-1.5 truncate text-sm font-semibold text-slate-900">{payable.supplier}</p>
                           <p className="truncate text-xs text-slate-500" title={payable.concept}>{payable.concept}</p>
                         </div>
                         <div className="flex-shrink-0 text-right">
                           <p className="text-lg font-semibold tracking-tight text-slate-900">{formatMoney(payable.amount, payable.currency)}</p>
-                          <p className={`text-[11px] ${isPaid ? 'text-emerald-600' : 'text-slate-400'}`}>{isPaid ? 'Pagada por completo' : `Saldo: ${formatMoney(balance, payable.currency)}`}</p>
+                          <p className={`text-xs ${isPaid ? 'text-emerald-600' : 'text-slate-400'}`}>{isPaid ? 'Pagada por completo' : `Saldo: ${formatMoney(balance, payable.currency)}`}</p>
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                         {payable.projectName ? (
                           <Link to={`/projects/${payable.projectId}?tab=finanzas`} className="inline-flex items-center gap-1.5 transition hover:text-brand-600">
                             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: payable.projectColor }} />
@@ -489,22 +483,22 @@ export function FinancePage() {
                       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {!isPaid && (
-                            <button type="button" onClick={() => setPaymentFor(payable)} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-brand-700"><Banknote className="h-3.5 w-3.5" /> Registrar pago</button>
+                            <button type="button" onClick={() => setPaymentFor(payable)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-7 px-2.5 text-xs"><Banknote className="h-3.5 w-3.5" /> Registrar pago</button>
                           )}
-                          <button type="button" onClick={() => openEditPayable(payable)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50"><Pencil className="h-3.5 w-3.5" /> Editar</button>
-                          <button type="button" disabled={deletePayable.isPending} onClick={async () => { if (await confirm({ title: 'Eliminar cuenta por pagar', description: 'Se eliminará la cuenta junto con su historial de pagos.', confirmLabel: 'Eliminar', tone: 'danger' })) deletePayable.mutate(payable.id); }} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-100"><Trash2 className="h-3.5 w-3.5" /> Eliminar</button>
+                          <button type="button" onClick={() => openEditPayable(payable)} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25"><Pencil className="h-3.5 w-3.5" /> Editar</button>
+                          <button type="button" disabled={deletePayable.isPending} onClick={async () => { if (await confirm({ title: 'Eliminar cuenta por pagar', description: 'Se eliminará la cuenta junto con su historial de pagos.', confirmLabel: 'Eliminar', tone: 'danger' })) deletePayable.mutate(payable.id); }} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25"><Trash2 className="h-3.5 w-3.5" /> Eliminar</button>
                         </div>
 
                         {payable.payments.length > 0 && (
                           <details className="group w-full sm:w-auto">
-                            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-800">
+                            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800">
                               <History className="h-3.5 w-3.5" />
                               Historial ({payable.payments.length})
                               <ChevronDown className="h-3 w-3 transition-transform group-open:rotate-180" />
                             </summary>
-                            <div className="mt-2 w-full divide-y divide-slate-200/70 rounded-xl border border-slate-200 bg-slate-50/60">
+                            <div className="mt-2 w-full divide-y divide-slate-200/70 rounded-2xl bg-slate-50">
                               {payable.payments.map((payment) => (
-                                <div key={payment.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[11px]">
+                                <div key={payment.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
                                   <div className="min-w-0">
                                     <p className="font-semibold text-slate-700">{formatMoney(payment.amount, payment.currency)}</p>
                                     <p className="text-slate-400">
@@ -540,16 +534,16 @@ export function FinancePage() {
 
       {receivableOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs" onClick={() => setReceivableOpen(false)}>
-          <div ref={receivableRef} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-6 py-4">
+          <div ref={receivableRef} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" className="w-full max-w-xl overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600"><Receipt className="h-4 w-4" /></div>
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Receipt className="h-4 w-4" /></div>
                 <div>
-                  <h3 className="text-base font-semibold text-slate-800">Nueva cuenta por cobrar</h3>
-                  <p className="text-[11px] text-slate-400">Se registrará como factura del proyecto.</p>
+                  <h3 className="text-base font-semibold text-slate-900">Nueva cuenta por cobrar</h3>
+                  <p className="text-xs text-slate-500">Se registrará como factura del proyecto.</p>
                 </div>
               </div>
-              <button type="button" onClick={() => setReceivableOpen(false)} className="rounded-lg p-1 text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+              <IconButton label="Cerrar" onClick={() => setReceivableOpen(false)}><X className="h-4 w-4" /></IconButton>
             </div>
 
             <form className="space-y-4 p-6" onSubmit={(event) => {
@@ -564,7 +558,7 @@ export function FinancePage() {
                 <Select name="project_id" defaultValue={projectId || ''} onChange={(event) => {
                   const project = data.projects.find((item) => String(item.id) === event.target.value);
                   if (project) setReceivableCurrency(project.currency || 'USD');
-                }} className="w-full px-3.5 py-2.5 text-sm">
+                }} className="w-full text-sm h-9">
                   <option value="">Sin proyecto (cuenta general)</option>
                   {data.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
                 </Select>
@@ -572,19 +566,19 @@ export function FinancePage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">Cliente / Deudor</label>
-                <Input name="client_name" list="finance-receivable-clients" maxLength={150} placeholder="Elige un cliente o escribe un nombre nuevo" className="px-3.5 py-2.5 text-sm" />
+                <Input name="client_name" list="finance-receivable-clients" maxLength={150} placeholder="Elige un cliente o escribe un nombre nuevo"  />
                 <datalist id="finance-receivable-clients">{data.clients.map((client) => <option key={client} value={client} />)}</datalist>
-                <p className="mt-1 text-[10px] text-slate-400">Sugerencias de clientes, colaboradores y contactos del CRM.</p>
+                <p className="mt-1 text-xs text-slate-500">Sugerencias de clientes, colaboradores y contactos del CRM.</p>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">N° Factura</label>
-                  <Input name="invoice_number" maxLength={50} placeholder="Automático si se omite" className="px-3.5 py-2.5 font-mono text-sm" />
+                  <Input name="invoice_number" maxLength={50} placeholder="Automático si se omite" className="font-mono" />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Moneda</label>
-                  <Select name="currency" value={receivableCurrency} onChange={(event) => setReceivableCurrency(event.target.value)} className="w-full px-3.5 py-2.5 font-mono text-sm">
+                  <Select name="currency" value={receivableCurrency} onChange={(event) => setReceivableCurrency(event.target.value)} className="w-full font-mono text-sm h-9">
                     {data.currencies.map((currency) => <option key={currency} value={currency}>{currency}</option>)}
                   </Select>
                 </div>
@@ -592,39 +586,39 @@ export function FinancePage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">Concepto *</label>
-                <Input name="concept" required maxLength={255} placeholder="Ej: Anticipo 50% del proyecto" className="px-3.5 py-2.5 text-sm" />
+                <Input name="concept" required maxLength={255} placeholder="Ej: Anticipo 50% del proyecto"  />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Importe *</label>
-                  <Input inputMode="decimal" name="amount" type="number" required min="0.01" step="0.01" placeholder="0.00" className="px-3.5 py-2.5 text-sm font-semibold" />
+                  <Input inputMode="decimal" name="amount" type="number" required min="0.01" step="0.01" placeholder="0.00" className="font-semibold" />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Vencimiento</label>
-                  <Input name="due_date" type="date" className="px-3.5 py-2.5 text-sm" />
+                  <Input name="due_date" type="date"  />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Estado inicial</label>
-                  <Select name="status" defaultValue="pendiente" className="w-full px-3.5 py-2.5 text-sm">
+                  <Select name="status" defaultValue="pendiente" className="w-full text-sm h-9">
                     <option value="pendiente">Pendiente de cobro</option>
                     <option value="pagada">Ya cobrada</option>
                   </Select>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Notas</label>
-                  <Input name="notes" maxLength={2000} placeholder="Referencia, condiciones…" className="px-3.5 py-2.5 text-sm" />
+                  <Input name="notes" maxLength={2000} placeholder="Referencia, condiciones…"  />
                 </div>
               </div>
 
               {createReceivable.isError && <ErrorState message={createReceivable.error instanceof Error ? createReceivable.error.message : 'No se pudo registrar la cuenta por cobrar.'} />}
 
               <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
-                <button type="button" onClick={() => setReceivableOpen(false)} className="rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100">Cancelar</button>
-                <LoadingButton type="submit" pending={createReceivable.isPending} className="rounded-xl bg-brand-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-brand-500/25 transition hover:bg-brand-700 disabled:opacity-60">Guardar cuenta por cobrar</LoadingButton>
+                <button type="button" onClick={() => setReceivableOpen(false)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Cancelar</button>
+                <LoadingButton type="submit" pending={createReceivable.isPending} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Guardar cuenta por cobrar</LoadingButton>
               </div>
             </form>
           </div>
@@ -633,13 +627,13 @@ export function FinancePage() {
 
       {payableOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs" onClick={() => { setPayableOpen(false); setEditingPayable(null); }}>
-          <div ref={payableRef} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-6 py-4">
+          <div ref={payableRef} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" className="w-full max-w-xl overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600"><Receipt className="h-4 w-4" /></div>
-                <h3 className="text-base font-semibold text-slate-800">{editingPayable ? 'Editar cuenta por pagar' : 'Nueva cuenta por pagar'}</h3>
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Receipt className="h-4 w-4" /></div>
+                <h3 className="text-base font-semibold text-slate-900">{editingPayable ? 'Editar cuenta por pagar' : 'Nueva cuenta por pagar'}</h3>
               </div>
-              <button type="button" onClick={() => { setPayableOpen(false); setEditingPayable(null); }} className="rounded-lg p-1 text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+              <IconButton label="Cerrar" onClick={() => { setPayableOpen(false); setEditingPayable(null); }}><X className="h-4 w-4" /></IconButton>
             </div>
 
             <form className="space-y-4 p-6" onSubmit={(event) => {
@@ -654,23 +648,23 @@ export function FinancePage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">Tipo de salida</label>
-                <Select name="kind" value={payableKind} onChange={(event) => setPayableKind(event.target.value)} className="w-full px-3.5 py-2.5 text-sm">
+                <Select name="kind" value={payableKind} onChange={(event) => setPayableKind(event.target.value)} className="w-full text-sm h-9">
                   <option value="direct">Gasto directo / proveedor</option>
                   <option value="collaborator">Pago a colaborador</option>
                 </Select>
-                <p className="mt-1 text-[10px] text-slate-400">Los pagos a colaboradores se separan de los gastos directos en la rentabilidad del proyecto.</p>
+                <p className="mt-1 text-xs text-slate-500">Los pagos a colaboradores se separan de los gastos directos en la rentabilidad del proyecto.</p>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">{payableKind === 'collaborator' ? 'Colaborador *' : 'Proveedor / colaborador *'}</label>
-                  <Input name="supplier" list="finance-payable-suppliers" required maxLength={150} defaultValue={editingPayable?.supplier ?? ''} placeholder={payableKind === 'collaborator' ? 'Nombre del colaborador' : 'Elige uno o escribe un nombre nuevo'} className="px-3.5 py-2.5 text-sm" />
+                  <Input name="supplier" list="finance-payable-suppliers" required maxLength={150} defaultValue={editingPayable?.supplier ?? ''} placeholder={payableKind === 'collaborator' ? 'Nombre del colaborador' : 'Elige uno o escribe un nombre nuevo'}  />
                   <datalist id="finance-payable-suppliers">{data.contacts.map((contact) => <option key={contact} value={contact} />)}</datalist>
-                  <p className="mt-1 text-[10px] text-slate-400">Sugerencias de proveedores, colaboradores y contactos del CRM.</p>
+                  <p className="mt-1 text-xs text-slate-500">Sugerencias de proveedores, colaboradores y contactos del CRM.</p>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Categoría</label>
-                  <Input name="category" list="finance-payable-categories" maxLength={60} defaultValue={editingPayable?.category ?? ''} placeholder={payableKind === 'collaborator' ? 'Ej: Diseño, desarrollo, redacción' : 'Ej: Servicios'} className="px-3.5 py-2.5 text-sm" />
+                  <Input name="category" list="finance-payable-categories" maxLength={60} defaultValue={editingPayable?.category ?? ''} placeholder={payableKind === 'collaborator' ? 'Ej: Diseño, desarrollo, redacción' : 'Ej: Servicios'}  />
                   <datalist id="finance-payable-categories">
                     {['Proveedores', 'Servicios', 'Software', 'Impuestos', 'Alquiler', 'Marketing', 'Otros'].map((category) => <option key={category} value={category} />)}
                   </datalist>
@@ -679,7 +673,7 @@ export function FinancePage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">Concepto *</label>
-                <Input name="concept" required maxLength={255} defaultValue={editingPayable?.concept ?? ''} placeholder="Ej: Honorarios de constitución de sociedad" className="px-3.5 py-2.5 text-sm" />
+                <Input name="concept" required maxLength={255} defaultValue={editingPayable?.concept ?? ''} placeholder="Ej: Honorarios de constitución de sociedad"  />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -688,25 +682,25 @@ export function FinancePage() {
                   <Select name="project_id" defaultValue={editingPayable?.projectId ? String(editingPayable.projectId) : (projectId || '')} onChange={(event) => {
                     const project = data.projects.find((item) => String(item.id) === event.target.value);
                     if (project) setPayableCurrency(project.currency || 'USD');
-                  }} className="w-full px-3.5 py-2.5 text-sm">
+                  }} className="w-full text-sm h-9">
                     <option value="">Gasto general (sin proyecto)</option>
                     {data.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
                   </Select>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Vencimiento</label>
-                  <Input name="due_date" type="date" defaultValue={editingPayable?.dueDate ?? ''} className="px-3.5 py-2.5 text-sm" />
+                  <Input name="due_date" type="date" defaultValue={editingPayable?.dueDate ?? ''}  />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Importe *</label>
-                  <Input inputMode="decimal" name="amount" type="number" required min="0.01" step="0.01" placeholder="0.00" defaultValue={editingPayable ? editingPayable.amount.toFixed(2) : ''} className="px-3.5 py-2.5 text-sm font-semibold" />
+                  <Input inputMode="decimal" name="amount" type="number" required min="0.01" step="0.01" placeholder="0.00" defaultValue={editingPayable ? editingPayable.amount.toFixed(2) : ''} className="font-semibold" />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Moneda</label>
-                  <Select name="currency" value={payableCurrency} onChange={(event) => setPayableCurrency(event.target.value)} className="w-full px-3.5 py-2.5 font-mono text-sm">
+                  <Select name="currency" value={payableCurrency} onChange={(event) => setPayableCurrency(event.target.value)} className="w-full font-mono text-sm h-9">
                     {data.currencies.map((currency) => <option key={currency} value={currency}>{currency}</option>)}
                   </Select>
                 </div>
@@ -720,8 +714,8 @@ export function FinancePage() {
               {savePayable.isError && <ErrorState message={savePayable.error instanceof Error ? savePayable.error.message : 'No se pudo guardar la cuenta por pagar.'} />}
 
               <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
-                <button type="button" onClick={() => { setPayableOpen(false); setEditingPayable(null); }} className="rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100">Cancelar</button>
-                <LoadingButton type="submit" pending={savePayable.isPending} className="rounded-xl bg-brand-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-brand-500/25 transition hover:bg-brand-700 disabled:opacity-60">Guardar</LoadingButton>
+                <button type="button" onClick={() => { setPayableOpen(false); setEditingPayable(null); }} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Cancelar</button>
+                <LoadingButton type="submit" pending={savePayable.isPending} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Guardar</LoadingButton>
               </div>
             </form>
           </div>
@@ -730,16 +724,16 @@ export function FinancePage() {
 
       {paymentFor && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs" onClick={() => setPaymentFor(null)}>
-          <div ref={paymentRef} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-6 py-4">
+          <div ref={paymentRef} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-600"><Banknote className="h-4 w-4" /></div>
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Banknote className="h-4 w-4" /></div>
                 <div>
-                  <h3 className="text-base font-semibold text-slate-800">Registrar pago</h3>
-                  <p className="max-w-[260px] truncate text-[11px] text-slate-400">{paymentFor.supplier} · {paymentFor.concept}</p>
+                  <h3 className="text-base font-semibold text-slate-900">Registrar pago</h3>
+                  <p className="max-w-[260px] truncate text-xs text-slate-500">{paymentFor.supplier} · {paymentFor.concept}</p>
                 </div>
               </div>
-              <button type="button" onClick={() => setPaymentFor(null)} className="rounded-lg p-1 text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+              <IconButton label="Cerrar" onClick={() => setPaymentFor(null)}><X className="h-4 w-4" /></IconButton>
             </div>
 
             <form className="space-y-4 p-6" onSubmit={(event) => {
@@ -752,31 +746,31 @@ export function FinancePage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Importe *</label>
-                  <Input inputMode="decimal" name="amount" type="number" required min="0.01" step="0.01" defaultValue={Math.max(0, paymentFor.balance).toFixed(2)} className="px-3.5 py-2.5 text-sm font-semibold" />
+                  <Input inputMode="decimal" name="amount" type="number" required min="0.01" step="0.01" defaultValue={Math.max(0, paymentFor.balance).toFixed(2)} className="font-semibold" />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Fecha</label>
-                  <Input name="paid_at" type="date" required defaultValue={data.today} className="px-3.5 py-2.5 text-sm" />
+                  <Input name="paid_at" type="date" required defaultValue={data.today}  />
                 </div>
               </div>
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">Método</label>
-                <Select name="method" defaultValue="Transferencia" className="w-full px-3.5 py-2.5 text-sm">
+                <Select name="method" defaultValue="Transferencia" className="w-full text-sm h-9">
                   {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
                 </Select>
               </div>
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">Notas</label>
-                <Input name="notes" maxLength={255} placeholder="Ej: Pago parcial acordado" className="px-3.5 py-2.5 text-sm" />
+                <Input name="notes" maxLength={255} placeholder="Ej: Pago parcial acordado"  />
               </div>
 
               {addPayment.isError && <ErrorState message={addPayment.error instanceof Error ? addPayment.error.message : 'No se pudo registrar el pago.'} />}
 
               <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
-                <button type="button" onClick={() => setPaymentFor(null)} className="rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100">Cancelar</button>
-                <LoadingButton type="submit" pending={addPayment.isPending} className="rounded-xl bg-brand-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-brand-500/25 transition hover:bg-brand-700 disabled:opacity-60">Guardar pago</LoadingButton>
+                <button type="button" onClick={() => setPaymentFor(null)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Cancelar</button>
+                <LoadingButton type="submit" pending={addPayment.isPending} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Guardar pago</LoadingButton>
               </div>
             </form>
           </div>
@@ -784,16 +778,16 @@ export function FinancePage() {
       )}
       {invoicePaymentFor && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs" onClick={() => setInvoicePaymentFor(null)}>
-          <div ref={invoicePaymentRef} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-6 py-4">
+          <div ref={invoicePaymentRef} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600"><Banknote className="h-4 w-4" /></div>
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Banknote className="h-4 w-4" /></div>
                 <div>
-                  <h3 className="text-base font-semibold text-slate-800">Registrar cobro</h3>
-                  <p className="max-w-[260px] truncate text-[11px] text-slate-400">{invoicePaymentFor.number} · {invoicePaymentFor.concept}</p>
+                  <h3 className="text-base font-semibold text-slate-900">Registrar cobro</h3>
+                  <p className="max-w-[260px] truncate text-xs text-slate-500">{invoicePaymentFor.number} · {invoicePaymentFor.concept}</p>
                 </div>
               </div>
-              <button type="button" onClick={() => setInvoicePaymentFor(null)} className="rounded-lg p-1 text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+              <IconButton label="Cerrar" onClick={() => setInvoicePaymentFor(null)}><X className="h-4 w-4" /></IconButton>
             </div>
 
             <form className="space-y-4 p-6" onSubmit={(event) => {
@@ -803,7 +797,7 @@ export function FinancePage() {
               form.forEach((value, key) => { body[key] = String(value); });
               addInvoicePayment.mutate(body);
             }}>
-              <div className="rounded-xl bg-slate-50 px-3.5 py-3 text-[11px] text-slate-500">
+              <div className="rounded-2xl bg-slate-50 px-3.5 py-3 text-xs text-slate-500">
                 <div className="flex items-center justify-between"><span>Importe factura</span><span className="font-semibold text-slate-700">{formatMoney(invoicePaymentFor.amount, invoicePaymentFor.currency)}</span></div>
                 <div className="mt-1 flex items-center justify-between"><span>Cobrado</span><span className="font-semibold text-emerald-700">{formatMoney(invoicePaymentFor.paid, invoicePaymentFor.currency)}</span></div>
                 <div className="mt-1 flex items-center justify-between"><span>Saldo pendiente</span><span className="font-semibold text-slate-800">{formatMoney(Math.max(0, invoicePaymentFor.balance), invoicePaymentFor.currency)}</span></div>
@@ -812,31 +806,31 @@ export function FinancePage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Importe a cobrar *</label>
-                  <Input inputMode="decimal" name="amount" type="number" required min="0.01" max={Math.max(0, invoicePaymentFor.balance)} step="0.01" defaultValue={Math.max(0, invoicePaymentFor.balance).toFixed(2)} className="px-3.5 py-2.5 text-sm font-semibold" />
+                  <Input inputMode="decimal" name="amount" type="number" required min="0.01" max={Math.max(0, invoicePaymentFor.balance)} step="0.01" defaultValue={Math.max(0, invoicePaymentFor.balance).toFixed(2)} className="font-semibold" />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Fecha</label>
-                  <Input name="paid_at" type="date" required defaultValue={data.today} className="px-3.5 py-2.5 text-sm" />
+                  <Input name="paid_at" type="date" required defaultValue={data.today}  />
                 </div>
               </div>
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">Método</label>
-                <Select name="method" defaultValue="Transferencia" className="w-full px-3.5 py-2.5 text-sm">
+                <Select name="method" defaultValue="Transferencia" className="w-full text-sm h-9">
                   {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
                 </Select>
               </div>
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">Notas</label>
-                <Input name="notes" maxLength={255} placeholder="Ej: Primer pago acordado" className="px-3.5 py-2.5 text-sm" />
+                <Input name="notes" maxLength={255} placeholder="Ej: Primer pago acordado"  />
               </div>
 
               {addInvoicePayment.isError && <ErrorState message={addInvoicePayment.error instanceof Error ? addInvoicePayment.error.message : 'No se pudo registrar el cobro.'} />}
 
               <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
-                <button type="button" onClick={() => setInvoicePaymentFor(null)} className="rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100">Cancelar</button>
-                <LoadingButton type="submit" pending={addInvoicePayment.isPending} className="rounded-xl bg-brand-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-brand-500/25 transition hover:bg-brand-700 disabled:opacity-60">Guardar cobro</LoadingButton>
+                <button type="button" onClick={() => setInvoicePaymentFor(null)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Cancelar</button>
+                <LoadingButton type="submit" pending={addInvoicePayment.isPending} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Guardar cobro</LoadingButton>
               </div>
             </form>
           </div>
@@ -861,16 +855,16 @@ function PaginationControls({
     <nav className="mt-6 flex flex-col items-center justify-between gap-3 sm:flex-row" aria-label="Paginación">
       <p className="text-xs text-slate-500">Mostrando <strong className="text-slate-800">{(pagination.page - 1) * pagination.perPage + 1}–{Math.min(pagination.page * pagination.perPage, pagination.total)}</strong> de <strong className="text-slate-800">{pagination.total}</strong></p>
       <div className="flex items-center gap-1">
-        {pagination.page > 1 && <button type="button" onClick={() => onChange(pagination.page - 1)} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100" aria-label="Página anterior">←</button>}
+        {pagination.page > 1 && <button type="button" onClick={() => onChange(pagination.page - 1)} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25" aria-label="Página anterior">←</button>}
         {pages.map((value, index) => (
           <span key={value} className="flex items-center gap-1">
-            {index > 0 && value - pages[index - 1] > 1 && <span className="px-1.5 text-xs text-slate-400">…</span>}
+            {index > 0 && value - pages[index - 1] > 1 && <span className="px-1.5 text-xs text-slate-500">…</span>}
             {value === pagination.page
-              ? <span className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white" aria-current="page">{value}</span>
-              : <button type="button" onClick={() => onChange(value)} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100">{value}</button>}
+              ? <span className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs" aria-current="page">{value}</span>
+              : <button type="button" onClick={() => onChange(value)} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25">{value}</button>}
           </span>
         ))}
-        {pagination.page < pagination.pages && <button type="button" onClick={() => onChange(pagination.page + 1)} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100" aria-label="Página siguiente">→</button>}
+        {pagination.page < pagination.pages && <button type="button" onClick={() => onChange(pagination.page + 1)} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25" aria-label="Página siguiente">→</button>}
       </div>
     </nav>
   );

@@ -32,7 +32,10 @@ export function formatTotals(totals: Record<string, number>, max = 2): string {
 
 export function formatDate(value: string | null, options?: Intl.DateTimeFormatOptions): string {
   if (!value) return 'Sin fecha';
-  const date = new Date(`${value}T00:00:00`);
+  // 'YYYY-MM-DD' se toma como medianoche local; 'YYYY-MM-DD HH:MM:SS' conserva la hora
+  // (por si las opciones la muestran).
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value.replace(' ', 'T');
+  const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleDateString('es-ES', options ?? { day: '2-digit', month: 'short', year: 'numeric' });
 }

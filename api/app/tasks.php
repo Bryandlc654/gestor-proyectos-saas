@@ -25,24 +25,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             appJson(['error' => 'La fecha de vencimiento no es válida.'], 422);
         }
         $dueDate = $dueDate !== '' ? $dueDate : null;
-        $assignedUserId = (int)($_POST['assigned_user_id'] ?? 0);
-        $assignedUserId = $assignedUserId > 0 ? $assignedUserId : null;
+        $assigneeIds = appAssigneeIds();
         $requestedStatus = trim((string)($_POST['status'] ?? ''));
         $validStatuses = array_column(taskStatuses(), 'key');
         if ($title === '' || mb_strlen($title) > 255) {
             appJson(['error' => 'El título es obligatorio (máximo 255 caracteres).'], 422);
         }
-        if ($assignedUserId !== null && projectRepository()->assigneeName($assignedUserId, $projectId) === null) {
-            appJson(['error' => 'El responsable debe ser miembro del proyecto'], 422);
+        foreach ($assigneeIds as $assigneeId) {
+            if (projectRepository()->assigneeName($assigneeId, $projectId) === null) {
+                appJson(['error' => 'El responsable debe ser miembro del proyecto'], 422);
+            }
         }
 
-        $taskId = taskRepository()->create($projectId, $title, $description, $priority, $assignedUserId, $dueDate, null, $dueDate, false);
+        $taskId = taskRepository()->create($projectId, $title, $description, $priority, $assigneeIds[0] ?? null, $dueDate, null, $dueDate, false);
+        taskRepository()->setAssignees($taskId, $projectId, $assigneeIds);
         if (in_array($requestedStatus, $validStatuses, true)) {
             taskRepository()->updateStatus($taskId, $projectId, $requestedStatus);
         }
         activityRepository()->logByUser($userId, $projectId, 'task.created', 'Creó la tarea "' . $title . '"');
-        if ($assignedUserId !== null && $assignedUserId !== $userId) {
-            try { notificationService()->notifyTaskAssignment($assignedUserId, $title, $projectId, projectRepository()->name($projectId) ?? 'un proyecto'); } catch (\Throwable $e) { error_log('Notificación tarea: ' . $e->getMessage()); }
+        foreach ($assigneeIds as $assigneeId) {
+            if ($assigneeId === $userId) continue;
+            try { notificationService()->notifyTaskAssignment($assigneeId, $title, $projectId, projectRepository()->name($projectId) ?? 'un proyecto'); } catch (\Throwable $e) { error_log('Notificación tarea: ' . $e->getMessage()); }
         }
 
         appJson([
@@ -155,8 +158,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }
         }
 
-        $update = getDB()->prepare("UPDATE tasks SET assigned_user_id = ?, assigned_to = NULL, updated_at = NOW() WHERE id IN ($placeholders)");
-        $update->execute(array_merge([$assignee], $taskIds));
+        // Asignación masiva: la persona elegida pasa a ser la única responsable de cada tarea.
+        foreach ($rows as $row) {
+            taskRepository()->setAssignees((int)$row['id'], (int)$row['project_id'], $assignee !== null ? [$assignee] : []);
+        }
         activityRepository()->logByUser($userId, null, 'task.bulk_assign', 'Reasignó ' . count($rows) . ' tareas');
         appJson(['success' => true, 'updated' => count($rows), 'message' => 'Responsable actualizado.']);
     }
@@ -221,13 +226,13 @@ if (in_array($filterPriority, ['baja', 'media', 'alta', 'urgente'], true)) {
     $params[] = $filterPriority;
 }
 if ($filterAssigned === 'sin_asignar') {
-    $where[] = 't.assigned_user_id IS NULL AND (t.assigned_to IS NULL OR t.assigned_to = \'\')';
+    $where[] = 'NOT EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = t.id) AND (t.assigned_to IS NULL OR t.assigned_to = \'\')';
 } elseif ($filterAssigned !== 'todos' && $filterAssigned !== '') {
-    $where[] = 't.assigned_user_id = ?';
+    $where[] = 'EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = t.id AND ta.user_id = ?)';
     $params[] = (int)$filterAssigned;
 }
 if ($mine) {
-    $where[] = 't.assigned_user_id = ?';
+    $where[] = 'EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = t.id AND ta.user_id = ?)';
     $params[] = $userId;
 }
 if ($search !== '') {
@@ -271,7 +276,9 @@ $tasks = [];
 $taskRows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 // Permisos de todos los proyectos del listado en 2 consultas (antes: 1-4 por cada tarea)
 projectRepository()->primeAccessContexts(array_column($taskRows, "project_id"), $userId, $role);
+$assigneesByTask = taskRepository()->assigneesFor(array_column($taskRows, 'id'));
 foreach ($taskRows as $task) {
+    $assignees = $assigneesByTask[(int)$task['id']] ?? [];
     $tasks[] = [
         'id' => (int)$task['id'],
         'title' => $task['title'],
@@ -286,8 +293,9 @@ foreach ($taskRows as $task) {
         'projectColor' => $task['project_color'] ?: '#0E66FF',
         'agencyId' => (int)$task['agency_id'],
         'agencyName' => $task['agency_name'],
-        'assignee' => $task['assignee_name'] ?: $task['assigned_to'],
+        'assignee' => $assignees !== [] ? implode(', ', array_column($assignees, 'name')) : ($task['assignee_name'] ?: $task['assigned_to']),
         'assignedUserId' => $task['assigned_user_id'] !== null ? (int)$task['assigned_user_id'] : null,
+        'assignees' => $assignees,
         'sortOrder' => (int)$task['sort_order'],
         'parentTaskId' => $task['parent_task_id'] !== null ? (int)$task['parent_task_id'] : null,
         'editable' => canEditProjectTasks((int)$task['project_id'], $userId, $role),

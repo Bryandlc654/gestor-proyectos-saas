@@ -1,31 +1,39 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Briefcase, FolderCheck, Pencil, Search, Send, Shield, ShieldCheck, Trash2, UserCheck, UserPlus, Users, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Copy, Crown, FolderCheck, Mail, Send, ShieldCheck, Trash2, UserCog, UserPlus, Users, Wrench, X } from 'lucide-react';
 import { useState } from 'react';
-import { Card, ErrorState, Input, Select, Skeleton } from '../../components/ui';
-import { useConfirm, useDialog, useToast, LoadingButton } from '../../components/feedback';
+import { ErrorState, Skeleton } from '../../components/ui';
+import { Avatar, CheckList, CleanButton, CleanCard, CleanInput, FieldLabel, IconButton, Pill, PillSelect, SearchField, UnderlineTabs, type PillTone, type TabItem } from '../../components/clean';
+import { Modal, useConfirm, useDialog, useToast } from '../../components/feedback';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { apiGet, apiPost } from '../../lib/api';
 import { formatDate } from '../../lib/format';
 import type { InvitationResult, UsersData } from '../../types';
 
-const ROLE_OPTIONS = [
-  { value: 'cliente', label: 'Cliente (Solo proyectos asignados y tickets)' },
-  { value: 'colaborador', label: 'Colaborador (Ejecuta tareas asignadas)' },
-  { value: 'project_manager', label: 'Project Manager (Gestiona proyectos)' },
-  { value: 'admin', label: 'Administrador (Control total del sistema)' },
+type RoleKey = 'admin' | 'project_manager' | 'colaborador' | 'cliente';
+type RoleFilter = 'todos' | RoleKey;
+
+const ROLE_CHOICES: Array<{ key: RoleKey; title: string; description: string; icon: React.ReactNode }> = [
+  { key: 'cliente', title: 'Cliente', description: 'Solo ve sus proyectos y tickets', icon: <Users className="h-4 w-4" /> },
+  { key: 'colaborador', title: 'Colaborador', description: 'Ejecuta las tareas que se le asignan', icon: <Wrench className="h-4 w-4" /> },
+  { key: 'project_manager', title: 'Project manager', description: 'Gestiona proyectos y equipo', icon: <UserCog className="h-4 w-4" /> },
+  { key: 'admin', title: 'Administrador', description: 'Control total de la agencia', icon: <Crown className="h-4 w-4" /> },
 ];
+
+const ROLE_TONES: Record<string, PillTone> = { admin: 'violet', project_manager: 'brand', colaborador: 'emerald', cliente: 'amber' };
+const roleTone = (role: string): PillTone => ROLE_TONES[role] ?? 'slate';
 
 export function UsersPage() {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const toast = useToast();
   const [search, setSearch] = useState('');
-  const [role, setRole] = useState('todos');
+  const [role, setRole] = useState<RoleFilter>('todos');
   const [page, setPage] = useState(1);
 
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteLink, setInviteLink] = useState('');
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const [newUserOpen, setNewUserOpen] = useState(false);
   const [newUserDirty, setNewUserDirty] = useState(false);
@@ -35,7 +43,14 @@ export function UsersPage() {
     setNewUserDirty(false);
     setNewUserOpen(false);
   };
-  const [newUserRole, setNewUserRole] = useState('cliente');
+  const [newUserRole, setNewUserRole] = useState<RoleKey>('cliente');
+  // El enlace solo se muestra una vez: avisar si se cierra sin copiarlo.
+  const closeInvite = async () => {
+    if (inviteLink && !linkCopied && !(await confirm({ title: 'Cerrar sin copiar el enlace', description: 'Por seguridad no se volverá a mostrar. Si lo pierdes, tendrás que revocar la invitación y crear otra.', confirmLabel: 'Cerrar', cancelLabel: 'Volver', tone: 'danger' }))) return;
+    setInviteLink('');
+    setInviteOpen(false);
+  };
+  const [inviteRole, setInviteRole] = useState<RoleKey>('cliente');
   const [newUserProjects, setNewUserProjects] = useState<number[]>([]);
 
   const [assignUser, setAssignUser] = useState<UsersData['users'][number] | null>(null);
@@ -81,6 +96,7 @@ export function UsersPage() {
     onSuccess: (result) => {
       setInviteLink(`${window.location.origin}${result.invitePath}`);
       setCopied(false);
+      setLinkCopied(false);
       refresh();
       toast('Invitación creada.');
     },
@@ -91,140 +107,127 @@ export function UsersPage() {
     onSuccess: () => { refresh(); toast('Invitación revocada.'); },
   });
 
-  if (isLoading) return <div className="space-y-4">{Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} className="h-20" />)}</div>;
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-12 w-72" />
+        <Skeleton className="h-[480px] rounded-2xl" />
+      </div>
+    );
+  }
   if (error || !data) return <ErrorState message={error instanceof Error ? error.message : 'No se pudieron cargar los usuarios.'} />;
 
-  const roleMeta = (key: string) => data.roles.find((item) => item.key === key);
-  const filtered = search !== '' || role !== 'todos';
   const pagination = data.pagination;
-
   const toggleProject = (list: number[], projectId: number): number[] => list.includes(projectId) ? list.filter((id) => id !== projectId) : [...list, projectId];
+  const changeRoleFilter = (value: RoleFilter) => { setRole(value); setPage(1); };
+  const changeSearch = (value: string) => { setSearch(value); setPage(1); };
+  const tabs: Array<TabItem<RoleFilter>> = [
+    { key: 'todos', label: 'Todos', count: data.stats.total },
+    { key: 'admin', label: 'Administradores', count: data.stats.admins },
+    { key: 'project_manager', label: 'Project managers', count: data.stats.managers },
+    { key: 'colaborador', label: 'Colaboradores', count: data.stats.collaborators },
+    { key: 'cliente', label: 'Clientes', count: data.stats.clients },
+  ];
+  const askDelete = async (user: UserRow) => {
+    if (await confirm({ title: `Eliminar a ${user.name}`, description: 'Perderá el acceso de inmediato. Esta acción no se puede deshacer.', confirmLabel: 'Eliminar', tone: 'danger' })) deleteUser.mutate(user.id);
+  };
+  const openAssign = (user: UserRow) => { setAssignUser(user); setAssignIds(user.projectIds); };
+  const mutationError = updateRole.error ?? deleteUser.error ?? revokeInvitation.error;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-base font-semibold tracking-tight text-slate-900 sm:text-lg">Usuarios y roles</h1>
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={() => setInviteOpen((value) => !value)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:text-sm">
-            <Send className="h-4 w-4" />
-            <span>Invitar{data.invitations.length ? ` (${data.invitations.length})` : ''}</span>
-          </button>
-          <button type="button" onClick={() => { setNewUserDirty(false); setNewUserOpen((value) => !value); }} className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-brand-500/25 transition hover:bg-brand-700 sm:text-sm">
-            <UserPlus className="h-4 w-4" />
-            <span>Nuevo Usuario</span>
-          </button>
+      {/* Cabecera */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Usuarios y roles</h1>
+          <p className="mt-1 text-sm text-slate-500">Quién entra a tu agencia y qué puede ver cada persona.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <CleanButton variant="secondary" icon={<Send className="h-4 w-4" />} onClick={() => { setInviteLink(''); setCopied(false); setInviteRole('cliente'); createInvitation.reset(); setInviteOpen(true); }} aria-haspopup="dialog">
+            Invitar
+            {data.invitations.length > 0 && <span className="rounded-full bg-slate-100 px-1.5 text-[11px] tabular-nums text-slate-600">{data.invitations.length}</span>}
+          </CleanButton>
+          <CleanButton icon={<UserPlus className="h-4 w-4" />} onClick={() => { setNewUserDirty(false); setNewUserRole('cliente'); setNewUserProjects([]); createUser.reset(); setNewUserOpen(true); }} aria-haspopup="dialog">Nuevo usuario</CleanButton>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Card className="space-y-2 p-5">
-          <div className="flex items-center justify-between"><span className="text-xs font-medium text-slate-500">Total Usuarios</span><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 text-slate-400"><Users className="h-4 w-4" /></span></div>
-          <p className="text-2xl font-semibold leading-none tracking-tight text-slate-900 sm:text-[28px]">{data.stats.total}</p>
-          <span className="text-xs font-medium text-slate-400">cuentas activas</span>
-        </Card>
-        <Card className="space-y-2 p-5">
-          <div className="flex items-center justify-between"><span className="text-xs font-medium text-slate-500">Administradores</span><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 text-slate-400"><Shield className="h-4 w-4" /></span></div>
-          <p className="text-2xl font-semibold leading-none tracking-tight text-slate-900 sm:text-[28px]">{data.stats.admins}</p>
-          <span className="text-xs font-medium text-slate-400">control absoluto</span>
-        </Card>
-        <Card className="space-y-2 p-5">
-          <div className="flex items-center justify-between"><span className="text-xs font-medium text-blue-700">Colaboradores & PM</span><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 text-slate-400"><UserCheck className="h-4 w-4" /></span></div>
-          <p className="text-2xl font-semibold leading-none tracking-tight text-slate-900 sm:text-[28px]">{data.stats.collaborators + data.stats.managers}</p>
-          <span className="text-xs font-medium text-slate-400">{data.stats.managers} managers / {data.stats.collaborators} operativos</span>
-        </Card>
-        <Card className="space-y-2 p-5">
-          <div className="flex items-center justify-between"><span className="text-xs font-medium text-amber-700">Clientes</span><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 text-slate-400"><Briefcase className="h-4 w-4" /></span></div>
-          <p className="text-2xl font-semibold leading-none tracking-tight text-slate-900 sm:text-[28px]">{data.stats.clients}</p>
-          <span className="text-xs font-medium text-slate-400">acceso restringido a sus proyectos</span>
-        </Card>
-      </div>
-
-      {inviteOpen && (
-        <div className="space-y-5 rounded-3xl border border-brand-200/80 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><Send className="h-4 w-4" /></div>
-              <div>
-                <h3 className="text-base font-semibold text-slate-900">Invitar por enlace</h3>
-                <p className="text-xs text-slate-400">La persona crea su propia contraseña. El enlace caduca en 7 días y sirve una sola vez.</p>
-              </div>
-            </div>
-            <button type="button" onClick={() => setInviteOpen(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><X className="h-5 w-5" /></button>
+      {/* Invitar por enlace */}
+      <Modal open={inviteOpen} onClose={() => void closeInvite()} labelledBy="invite-title" panelClassName="flex max-h-[calc(100vh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-start gap-3 border-b border-slate-100 px-6 py-4">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"><Send className="h-4 w-4" /></span>
+          <div className="min-w-0 flex-1">
+            <h2 id="invite-title" className="text-base font-semibold text-slate-900">Invitar por enlace</h2>
+            <p className="text-xs text-slate-500">La persona crea su propia contraseña. El enlace caduca en 7 días y sirve una sola vez.</p>
           </div>
-
-          <form className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => {
+          <IconButton label="Cerrar" onClick={() => void closeInvite()}><X className="h-4 w-4" /></IconButton>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <form id="invite-form" className="grid gap-6 md:grid-cols-[1fr_1.1fr]" onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
-            createInvitation.mutate({ email: String(form.get('email') ?? ''), role: String(form.get('role') ?? 'cliente') });
+            createInvitation.mutate({ email: String(form.get('email') ?? ''), role: inviteRole }, { onSuccess: () => (event.target as HTMLFormElement).reset() });
           }}>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">Correo Electrónico *</label>
-              <Input name="email" type="email" required placeholder="persona@empresa.com" className="px-3.5 py-2.5" />
+              <FieldLabel htmlFor="invite-email">Correo electrónico</FieldLabel>
+              <CleanInput id="invite-email" name="email" type="email" required placeholder="persona@empresa.com" data-autofocus />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">Rol *</label>
-              <Select name="role" defaultValue="cliente" className="w-full px-3.5 py-2.5">
-                {ROLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </Select>
+              <FieldLabel>Rol</FieldLabel>
+              <CheckList label="Rol de la invitación" options={ROLE_CHOICES} value={inviteRole} onChange={setInviteRole} />
             </div>
-            <LoadingButton type="submit" pending={createInvitation.isPending} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700 disabled:opacity-60">Generar enlace</LoadingButton>
           </form>
 
-          {createInvitation.isError && <ErrorState message={createInvitation.error instanceof Error ? createInvitation.error.message : 'No se pudo crear la invitación.'} />}
+          {createInvitation.isError && <div className="mt-4"><ErrorState message={createInvitation.error instanceof Error ? createInvitation.error.message : 'No se pudo crear la invitación.'} /></div>}
 
           {inviteLink && (
-            <div className="space-y-2 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4">
+            <div className="mt-5 rounded-2xl bg-emerald-50 p-4">
               <p className="text-xs font-medium text-emerald-800">Enlace listo. Cópialo y envíaselo: por seguridad no se volverá a mostrar.</p>
-              <div className="flex gap-2">
-                <input type="text" readOnly value={inviteLink} className="min-w-0 flex-1 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-700" />
-                <button type="button" onClick={async () => {
+              <div className="mt-2 flex gap-2">
+                <CleanInput readOnly value={inviteLink} aria-label="Enlace de invitación" onFocus={(event) => event.currentTarget.select()} className="border-emerald-200 text-xs" />
+                <CleanButton variant="secondary" icon={copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />} onClick={async () => {
                   try { await navigator.clipboard.writeText(inviteLink); } catch { /* portapapeles no disponible */ }
                   setCopied(true);
+                  setLinkCopied(true);
                   window.setTimeout(() => setCopied(false), 2000);
-                }} className="rounded-xl border border-emerald-200 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-50">{copied ? 'Copiado' : 'Copiar'}</button>
+                }}>{copied ? 'Copiado' : 'Copiar'}</CleanButton>
               </div>
             </div>
           )}
 
           {data.invitations.length > 0 && (
-            <div className="space-y-2">
-              <h4 className="text-xs font-semibold text-slate-500">Invitaciones pendientes</h4>
-              <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200/80">
-                {data.invitations.map((invitation) => {
-                  const meta = roleMeta(invitation.role);
-                  return (
-                    <li key={invitation.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs">
-                      <div className="min-w-0">
-                        <span className="truncate font-medium text-slate-800">{invitation.email}</span>
-                        <span className={`ml-2 rounded-md px-2 py-0.5 ${meta?.className ?? 'bg-slate-100 text-slate-600'}`}>{invitation.roleLabel}</span>
-                      </div>
-                      <div className="flex flex-shrink-0 items-center gap-3">
-                        <span className="text-slate-400">caduca {formatDate(invitation.expiresAt)}</span>
-                        <button type="button" disabled={revokeInvitation.isPending} onClick={async () => { if (await confirm({ title: 'Revocar invitación', description: 'El enlace dejará de funcionar.', confirmLabel: 'Revocar', tone: 'danger' })) revokeInvitation.mutate(invitation.id); }} className="font-medium text-rose-600 hover:underline">Revocar</button>
-                      </div>
-                    </li>
-                  );
-                })}
+            <div className="mt-6">
+              <h3 className="mb-2 text-xs font-medium text-slate-500">Invitaciones pendientes</h3>
+              <ul className="divide-y divide-slate-100 border-y border-slate-100">
+                {data.invitations.map((invitation) => (
+                  <li key={invitation.id} className="flex items-center gap-3 py-2.5">
+                    <Mail className="h-4 w-4 shrink-0 text-slate-400" />
+                    <span className="min-w-0 flex-1 truncate text-sm text-slate-800">{invitation.email}</span>
+                    <Pill tone={roleTone(invitation.role)}>{invitation.roleLabel}</Pill>
+                    <span className="hidden text-xs tabular-nums text-slate-500 sm:inline">Caduca {formatDate(invitation.expiresAt)}</span>
+                    <CleanButton variant="danger-ghost" size="sm" disabled={revokeInvitation.isPending} onClick={async () => { if (await confirm({ title: 'Revocar invitación', description: 'El enlace dejará de funcionar.', confirmLabel: 'Revocar', tone: 'danger' })) revokeInvitation.mutate(invitation.id); }}>Revocar</CleanButton>
+                  </li>
+                ))}
               </ul>
             </div>
           )}
         </div>
-      )}
+        <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3.5">
+          <CleanButton variant="ghost" onClick={() => void closeInvite()}>Cerrar</CleanButton>
+          <CleanButton type="submit" form="invite-form" disabled={createInvitation.isPending}>{createInvitation.isPending ? 'Generando…' : 'Generar enlace'}</CleanButton>
+        </div>
+      </Modal>
 
-      {newUserOpen && (
-        <div className="space-y-5 rounded-3xl border border-brand-200/80 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><UserPlus className="h-4 w-4" /></div>
-              <div>
-                <h3 className="text-base font-semibold text-slate-900">Registrar Nuevo Usuario / Cliente</h3>
-                <p className="text-xs text-slate-400">Configura sus credenciales, rol y proyectos permitidos</p>
-              </div>
-            </div>
-            <button type="button" onClick={() => void closeNewUser()} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><X className="h-5 w-5" /></button>
+      {/* Nuevo usuario */}
+      <Modal open={newUserOpen} onClose={() => void closeNewUser()} labelledBy="new-user-title" panelClassName="flex max-h-[calc(100vh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-start gap-3 border-b border-slate-100 px-6 py-4">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"><UserPlus className="h-4 w-4" /></span>
+          <div className="min-w-0 flex-1">
+            <h2 id="new-user-title" className="text-base font-semibold text-slate-900">Nuevo usuario</h2>
+            <p className="text-xs text-slate-500">Crea la cuenta con una contraseña inicial y elige qué puede ver.</p>
           </div>
-
-          <form className="space-y-4" onChange={() => setNewUserDirty(true)} onSubmit={(event) => {
+          <IconButton label="Cerrar" onClick={() => void closeNewUser()}><X className="h-4 w-4" /></IconButton>
+        </div>
+          <form className="flex min-h-0 flex-1 flex-col" onChange={() => setNewUserDirty(true)} onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
             createUser.mutate({
@@ -235,257 +238,170 @@ export function UsersPage() {
               project_ids: JSON.stringify(newUserRole === 'admin' ? [] : newUserProjects),
             });
           }}>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Nombre Completo *</label>
-                <Input name="name" required placeholder="Ej: Carlos Méndez" className="px-3.5 py-2.5" />
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
+            <div className="grid gap-6 md:grid-cols-[1fr_1.1fr]">
+              <div className="space-y-4">
+                <div>
+                  <FieldLabel htmlFor="new-name">Nombre completo</FieldLabel>
+                  <CleanInput id="new-name" name="name" data-autofocus required placeholder="Carlos Méndez" autoComplete="off" />
+                </div>
+                <div>
+                  <FieldLabel htmlFor="new-email">Correo electrónico</FieldLabel>
+                  <CleanInput id="new-email" name="email" type="email" required placeholder="usuario@empresa.com" autoComplete="off" />
+                </div>
+                <div>
+                  <FieldLabel htmlFor="new-password" hint="Mínimo 8 caracteres">Contraseña inicial</FieldLabel>
+                  <CleanInput id="new-password" name="password" type="password" minLength={8} required placeholder="••••••••" autoComplete="new-password" />
+                </div>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Correo Electrónico *</label>
-                <Input name="email" type="email" required placeholder="usuario@empresa.com" className="px-3.5 py-2.5" />
+                <FieldLabel>Rol</FieldLabel>
+                <CheckList label="Rol del nuevo usuario" options={ROLE_CHOICES} value={newUserRole} onChange={(value) => { setNewUserRole(value); setNewUserDirty(true); }} />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Contraseña Inicial (mín. 8 caracteres) *</label>
-                <Input name="password" type="password" minLength={8} required placeholder="••••••••" className="px-3.5 py-2.5" />
+            <div className="border-t border-slate-100 pt-5">
+              <div className="mb-3 flex items-center gap-2">
+                <FolderCheck className="h-4 w-4 text-slate-500" />
+                <h3 className="text-sm font-semibold text-slate-900">Proyectos</h3>
+                {newUserRole !== 'admin' && newUserProjects.length > 0 && <Pill tone="brand">{newUserProjects.length} seleccionados</Pill>}
               </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">Nivel de Acceso (Rol) *</label>
-                <Select value={newUserRole} onChange={(event) => setNewUserRole(event.target.value)} className="w-full px-3.5 py-2.5">
-                  {ROLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </Select>
-              </div>
-            </div>
-
-            <div className={`space-y-2 rounded-2xl border border-brand-100 bg-brand-50/50 p-4 ${newUserRole === 'admin' ? 'pointer-events-none opacity-50' : ''}`}>
-              <label className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                <FolderCheck className="h-3.5 w-3.5 text-brand-600" />
-                <span>Proyectos Asignados a este usuario:</span>
-              </label>
-              <p className="text-[11px] text-brand-700">Para clientes, solo podrán visualizar las tareas y tickets de los proyectos marcados aquí.</p>
-              <div className="grid max-h-48 grid-cols-1 gap-2 overflow-y-auto pt-2 sm:grid-cols-2 md:grid-cols-3">
-                {data.projects.map((project) => (
-                  <label key={project.id} className="flex cursor-pointer items-center gap-2 rounded-xl border border-brand-100 bg-white p-2 text-xs transition hover:border-brand-200">
-                    <input type="checkbox" checked={newUserProjects.includes(project.id)} onChange={() => setNewUserProjects((current) => toggleProject(current, project.id))} className="rounded text-brand-600 focus:ring-brand-500" />
-                    <span className="h-2.5 w-2.5 flex-shrink-0 rounded-full" style={{ backgroundColor: project.color }} />
-                    <span className="truncate font-medium text-slate-800">{project.name}</span>
-                  </label>
-                ))}
-              </div>
+              {newUserRole === 'admin'
+                ? <p className="text-sm text-slate-500">Los administradores ven todos los proyectos.</p>
+                : <ProjectPicker projects={data.projects} selected={newUserProjects} onToggle={(id) => { setNewUserProjects((current) => toggleProject(current, id)); setNewUserDirty(true); }} hint={newUserRole === 'cliente' ? 'El cliente solo verá las tareas y tickets de estos proyectos.' : undefined} />}
             </div>
 
             {createUser.isError && <ErrorState message={createUser.error instanceof Error ? createUser.error.message : 'No se pudo crear el usuario.'} />}
+            </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-              <button type="button" onClick={() => void closeNewUser()} className="rounded-xl px-4 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100">Cancelar</button>
-              <LoadingButton type="submit" pending={createUser.isPending} className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700 disabled:opacity-60">Registrar Usuario</LoadingButton>
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3.5">
+              <CleanButton variant="ghost" onClick={() => void closeNewUser()}>Cancelar</CleanButton>
+              <CleanButton type="submit" disabled={createUser.isPending}>{createUser.isPending ? 'Creando…' : 'Crear usuario'}</CleanButton>
             </div>
           </form>
+      </Modal>
+
+      {/* Directorio */}
+      <CleanCard>
+        <div className="px-5 pt-4">
+          <UnderlineTabs items={tabs} value={role} onChange={changeRoleFilter} />
         </div>
-      )}
-
-      <Card className="flex flex-col items-center justify-between gap-3 p-4 md:flex-row">
-        <form className="flex w-full flex-col items-center gap-3 md:flex-row" onSubmit={(event) => event.preventDefault()}>
-          <div className="relative w-full flex-1">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Buscar por nombre o correo electrónico..." className="pl-10 text-xs sm:text-sm" />
-          </div>
-          <div className="flex w-full items-center gap-2 md:w-auto">
-            <Select value={role} onChange={(event) => { setRole(event.target.value); setPage(1); }}>
-              <option value="todos">Todos los roles</option>
-              <option value="admin">Administradores</option>
-              <option value="project_manager">Project Managers</option>
-              <option value="colaborador">Colaboradores</option>
-              <option value="cliente">Clientes</option>
-            </Select>
-            {filtered && <button type="button" onClick={() => { setSearch(''); setRole('todos'); setPage(1); }} className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800">Limpiar</button>}
-          </div>
-        </form>
-      </Card>
-
-      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xs">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold text-slate-900">Directorio de Cuentas</h3>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{pagination.total}</span>
-          </div>
+        <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+          <SearchField value={search} onChange={changeSearch} placeholder="Buscar por nombre o correo" className="flex-1" />
+          <span className="text-xs tabular-nums text-slate-500">{pagination.total} {pagination.total === 1 ? 'persona' : 'personas'}</span>
         </div>
 
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full text-left text-xs text-slate-600">
-            <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-medium text-slate-500">
-              <tr>
-                <th className="px-6 py-3.5">Usuario</th>
-                <th className="px-4 py-3.5">Nivel de Acceso (Rol)</th>
-                <th className="px-4 py-3.5">Proyectos Vinculados</th>
-                <th className="px-4 py-3.5">Registro</th>
-                <th className="px-6 py-3.5 text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.users.map((user) => {
-                const isSelf = user.id === data.currentUserId;
-                const meta = roleMeta(user.role);
-                return (
-                  <tr key={user.id} className="transition hover:bg-slate-50/60">
-                    <td className="px-6 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">{user.name.slice(0, 2).toUpperCase()}</div>
-                        <div>
-                          <div className="flex items-center gap-1.5 font-bold text-slate-900">
-                            <span>{user.name}</span>
-                            {isSelf && <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[11px] font-medium text-brand-700">Tú</span>}
-                          </div>
-                          <div className="text-[11px] text-slate-400">{user.email}</div>
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="whitespace-nowrap px-4 py-3.5">
-                      {isSelf ? (
-                        <span className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium ${meta?.className ?? 'border-slate-200 bg-slate-50 text-slate-600'}`}>
-                          <span className={`h-1.5 w-1.5 rounded-full ${meta?.dot ?? 'bg-slate-400'}`} />
-                          {user.roleLabel}
-                        </span>
-                      ) : (
-                        <Select value={user.role} disabled={updateRole.isPending} onChange={(event) => updateRole.mutate({ userId: user.id, newRole: event.target.value })} className="cursor-pointer rounded-xl border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-800">
-                          <option value="admin">Administrador</option>
-                          <option value="project_manager">Project Manager</option>
-                          <option value="colaborador">Colaborador</option>
-                          <option value="cliente">Cliente</option>
-                        </Select>
-                      )}
-                    </td>
-
-                    <td className="px-4 py-3.5">
-                      {user.role === 'admin' ? (
-                        <span className="flex items-center gap-1 text-xs font-semibold text-brand-700"><ShieldCheck className="h-3.5 w-3.5" /> Todos los proyectos (Acceso total)</span>
-                      ) : (
-                        <div className="flex max-w-md flex-wrap items-center gap-1">
-                          {user.projectNames.length === 0 ? (
-                            <span className="text-[11px] italic text-slate-400">Sin proyectos asignados</span>
-                          ) : (
-                            <>
-                              {user.projectNames.slice(0, 3).map((name) => (
-                                <span key={name} className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
-                                  <span className="max-w-[130px] truncate">{name}</span>
-                                </span>
-                              ))}
-                              {user.projectNames.length > 3 && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-400">+{user.projectNames.length - 3} más</span>}
-                            </>
-                          )}
-                          <button type="button" onClick={() => { setAssignUser(user); setAssignIds(user.projectIds); }} className="ml-1 flex items-center gap-0.5 text-[11px] font-semibold text-brand-600 hover:text-brand-700 hover:underline"><Pencil className="h-3 w-3" /><span>Editar</span></button>
-                        </div>
-                      )}
-                    </td>
-
-                    <td className="whitespace-nowrap px-4 py-3.5 text-xs text-slate-400">{formatDate(user.createdAt)}</td>
-
-                    <td className="whitespace-nowrap px-6 py-3.5 text-right">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        {isSelf ? (
-                          <span className="text-[11px] italic text-slate-400">Sesión actual</span>
-                        ) : (
-                          <button type="button" disabled={deleteUser.isPending} onClick={async () => { if (await confirm({ title: 'Eliminar usuario', description: `Se eliminará permanentemente a ${user.name}. Esta acción no se puede deshacer.`, confirmLabel: 'Eliminar', tone: 'danger' })) deleteUser.mutate(user.id); }} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600" title="Eliminar usuario"><Trash2 className="h-4 w-4" /></button>
-                        )}
-                      </div>
-                    </td>
+        {data.users.length === 0 ? (
+          <div className="border-t border-slate-100 px-5 py-16 text-center">
+            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Users className="h-5 w-5" /></span>
+            <p className="mt-3 text-sm font-medium text-slate-900">{search || role !== 'todos' ? 'Nadie coincide con la búsqueda' : 'Aún no hay usuarios'}</p>
+            <p className="mt-1 text-xs text-slate-500">{search || role !== 'todos' ? 'Prueba con otro nombre o pestaña.' : 'Invita a tu equipo o a tus clientes para empezar.'}</p>
+            {(search || role !== 'todos') && <CleanButton variant="secondary" size="sm" className="mt-4" onClick={() => { changeSearch(''); changeRoleFilter('todos'); }}>Ver todos</CleanButton>}
+          </div>
+        ) : (
+          <>
+            {/* Escritorio */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-y border-slate-100 text-xs font-medium text-slate-500">
+                    <th scope="col" className="px-5 py-2.5 font-medium">Usuario</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Rol</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Proyectos</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Alta</th>
+                    <th scope="col" className="px-5 py-2.5"><span className="sr-only">Acciones</span></th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="divide-y divide-slate-100 md:hidden">
-          {data.users.map((user) => {
-            const isSelf = user.id === data.currentUserId;
-            return (
-              <div key={user.id} className="space-y-3 p-4">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">{user.name.slice(0, 2).toUpperCase()}</div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 font-bold text-slate-900"><span className="truncate">{user.name}</span>{isSelf && <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-brand-700">Tú</span>}</div>
-                    <p className="truncate text-[11px] text-slate-400">{user.email}</p>
-                  </div>
-                  {isSelf ? (
-                    <span className="flex-shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{user.roleLabel}</span>
-                  ) : (
-                    <Select value={user.role} disabled={updateRole.isPending} onChange={(event) => updateRole.mutate({ userId: user.id, newRole: event.target.value })} className="w-[120px] flex-shrink-0 px-2 py-1 text-[10px] font-semibold">
-                      <option value="admin">Admin</option>
-                      <option value="project_manager">PM</option>
-                      <option value="colaborador">Colaborador</option>
-                      <option value="cliente">Cliente</option>
-                    </Select>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-1">
-                  {user.role === 'admin' ? (
-                    <span className="flex items-center gap-1 text-[10px] font-semibold text-brand-700"><ShieldCheck className="h-3 w-3" /> Todos los proyectos</span>
-                  ) : (
-                    <>
-                      {user.projectNames.slice(0, 3).map((name) => <span key={name} className="max-w-[140px] truncate rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">{name}</span>)}
-                      {user.projectNames.length > 3 && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-400">+{user.projectNames.length - 3}</span>}
-                      {user.projectNames.length === 0 && <span className="text-[10px] italic text-slate-400">Sin proyectos asignados</span>}
-                    </>
-                  )}
-                </div>
-                <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
-                  <span className="text-[10px] text-slate-400">Registro {formatDate(user.createdAt)}</span>
-                  <div className="flex items-center gap-1.5">
-                    {user.role !== 'admin' && <button type="button" onClick={() => { setAssignUser(user); setAssignIds(user.projectIds); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-brand-700"><Pencil className="h-3 w-3" /> Proyectos</button>}
-                    {!isSelf && <button type="button" disabled={deleteUser.isPending} onClick={async () => { if (await confirm({ title: 'Eliminar usuario', description: `Se eliminará permanentemente a ${user.name}.`, confirmLabel: 'Eliminar', tone: 'danger' })) deleteUser.mutate(user.id); }} className="rounded-lg border border-rose-200 p-1.5 text-rose-500 disabled:opacity-50" title="Eliminar usuario"><Trash2 className="h-3.5 w-3.5" /></button>}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <PaginationControls pagination={pagination} onChange={setPage} />
-
-      {(updateRole.isError || deleteUser.isError || assignProjects.isError || revokeInvitation.isError) && (
-        <ErrorState message={(() => {
-          const mutationError = updateRole.error ?? deleteUser.error ?? assignProjects.error ?? revokeInvitation.error;
-          return mutationError instanceof Error ? mutationError.message : 'No se pudo completar la acción.';
-        })()} />
-      )}
-
-      {assignUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs" onClick={() => setAssignUser(null)}>
-          <div ref={assignRef} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" className="w-full max-w-lg overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 bg-brand-50/50 px-6 py-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-100 text-brand-700"><FolderCheck className="h-4 w-4" /></div>
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Vincular Proyectos</h3>
-                  <p className="text-[11px] text-slate-400">Usuario: {assignUser.name}</p>
-                </div>
-              </div>
-              <button type="button" onClick={() => setAssignUser(null)} className="rounded-lg p-1 text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {data.users.map((user) => {
+                    const isSelf = user.id === data.currentUserId;
+                    return (
+                      <tr key={user.id} className="group transition hover:bg-slate-50/60">
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <Avatar name={user.name} />
+                            <div className="min-w-0">
+                              <p className="flex items-center gap-1.5 truncate font-medium text-slate-900">{user.name}{isSelf && <Pill tone="slate" className="px-1.5 py-0 text-[10px]">Tú</Pill>}</p>
+                              <p className="truncate text-xs text-slate-500">{user.email}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          {isSelf
+                            ? <Pill tone={roleTone(user.role)}>{user.roleLabel}</Pill>
+                            : <RoleSelect value={user.role} disabled={updateRole.isPending} onChange={(newRole) => updateRole.mutate({ userId: user.id, newRole })} label={`Rol de ${user.name}`} />}
+                        </td>
+                        <td className="px-4 py-3.5"><ProjectSummary user={user} /></td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-xs tabular-nums text-slate-500">{formatDate(user.createdAt)}</td>
+                        <td className="whitespace-nowrap px-5 py-3.5">
+                          <div className="flex items-center justify-end gap-0.5">
+                            {user.role !== 'admin' && <IconButton label={`Editar proyectos de ${user.name}`} onClick={() => openAssign(user)}><FolderCheck className="h-4 w-4" /></IconButton>}
+                            {!isSelf && <IconButton label={`Eliminar a ${user.name}`} tone="danger" disabled={deleteUser.isPending} onClick={() => void askDelete(user)}><Trash2 className="h-4 w-4" /></IconButton>}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
 
-            <div className="space-y-4 p-6">
-              <p className="text-xs text-slate-500">Selecciona los proyectos a los que tendrá acceso este usuario:</p>
-              <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto p-1 sm:grid-cols-2">
-                {data.projects.map((project) => (
-                  <label key={project.id} className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs transition hover:border-brand-200 hover:bg-white">
-                    <input type="checkbox" checked={assignIds.includes(project.id)} onChange={() => setAssignIds((current) => toggleProject(current, project.id))} className="rounded text-brand-600 focus:ring-brand-500" />
-                    <span className="h-2.5 w-2.5 flex-shrink-0 rounded-full" style={{ backgroundColor: project.color }} />
-                    <span className="truncate font-medium text-slate-800">{project.name}</span>
-                  </label>
-                ))}
+            {/* Móvil */}
+            <ul className="divide-y divide-slate-100 border-t border-slate-100 md:hidden">
+              {data.users.map((user) => {
+                const isSelf = user.id === data.currentUserId;
+                return (
+                  <li key={user.id} className="space-y-3 px-5 py-4">
+                    <div className="flex items-center gap-3">
+                      <Avatar name={user.name} />
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-1.5 truncate text-sm font-medium text-slate-900">{user.name}{isSelf && <Pill tone="slate" className="px-1.5 py-0 text-[10px]">Tú</Pill>}</p>
+                        <p className="truncate text-xs text-slate-500">{user.email}</p>
+                      </div>
+                      {isSelf
+                        ? <Pill tone={roleTone(user.role)}>{user.roleLabel}</Pill>
+                        : <RoleSelect value={user.role} disabled={updateRole.isPending} onChange={(newRole) => updateRole.mutate({ userId: user.id, newRole })} label={`Rol de ${user.name}`} />}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pl-12">
+                      <ProjectSummary user={user} compact />
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        {user.role !== 'admin' && <IconButton label={`Editar proyectos de ${user.name}`} onClick={() => openAssign(user)}><FolderCheck className="h-4 w-4" /></IconButton>}
+                        {!isSelf && <IconButton label={`Eliminar a ${user.name}`} tone="danger" disabled={deleteUser.isPending} onClick={() => void askDelete(user)}><Trash2 className="h-4 w-4" /></IconButton>}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+
+        <PaginationControls pagination={pagination} onChange={setPage} />
+      </CleanCard>
+
+      {mutationError && <ErrorState message={mutationError instanceof Error ? mutationError.message : 'No se pudo completar la acción.'} />}
+
+      {/* Vincular proyectos */}
+      {assignUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-xs" onClick={() => setAssignUser(null)}>
+          <div ref={assignRef} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="assign-title" className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+              <Avatar name={assignUser.name} />
+              <div className="min-w-0 flex-1">
+                <h2 id="assign-title" className="text-sm font-semibold text-slate-900">Proyectos de {assignUser.name}</h2>
+                <p className="text-xs text-slate-500">Elige a qué proyectos tiene acceso.</p>
               </div>
-
-              {assignProjects.isError && <ErrorState message={assignProjects.error instanceof Error ? assignProjects.error.message : 'No se pudieron vincular los proyectos.'} />}
-
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-                <button type="button" onClick={() => setAssignUser(null)} className="rounded-xl px-3.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100">Cancelar</button>
-                <button type="button" disabled={assignProjects.isPending} onClick={() => assignProjects.mutate({ userId: assignUser.id, projectIds: assignIds })} className="rounded-xl bg-brand-600 px-4 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700 disabled:opacity-60">Guardar Cambios</button>
+              <IconButton label="Cerrar" onClick={() => setAssignUser(null)}><X className="h-4 w-4" /></IconButton>
+            </div>
+            <div className="p-5">
+              <ProjectPicker projects={data.projects} selected={assignIds} onToggle={(id) => setAssignIds((current) => toggleProject(current, id))} columns={1} />
+              {assignProjects.isError && <div className="mt-4"><ErrorState message={assignProjects.error instanceof Error ? assignProjects.error.message : 'No se pudieron vincular los proyectos.'} /></div>}
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-5 py-3.5">
+              <span className="text-xs tabular-nums text-slate-500">{assignIds.length} de {data.projects.length} proyectos</span>
+              <div className="flex gap-2">
+                <CleanButton variant="ghost" onClick={() => setAssignUser(null)}>Cancelar</CleanButton>
+                <CleanButton disabled={assignProjects.isPending} onClick={() => assignProjects.mutate({ userId: assignUser.id, projectIds: assignIds })}>{assignProjects.isPending ? 'Guardando…' : 'Guardar'}</CleanButton>
               </div>
             </div>
           </div>
@@ -495,33 +411,86 @@ export function UsersPage() {
   );
 }
 
-function PaginationControls({
-  pagination,
-  onChange,
-}: {
-  pagination: UsersData['pagination'];
-  onChange: (page: number) => void;
-}) {
-  if (pagination.pages <= 1) return null;
+type UserRow = UsersData['users'][number];
 
+function ProjectSummary({ user, compact = false }: { user: UserRow; compact?: boolean }) {
+  if (user.role === 'admin') {
+    return <span className="inline-flex items-center gap-1.5 text-xs text-slate-500"><ShieldCheck className="h-3.5 w-3.5" />Todos los proyectos</span>;
+  }
+  if (user.projectNames.length === 0) return <span className="text-xs text-slate-400">Sin proyectos</span>;
+  const visible = user.projectNames.slice(0, compact ? 2 : 3);
+  const rest = user.projectNames.length - visible.length;
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1">
+      {visible.map((name) => <span key={name} className="max-w-[150px] truncate rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600" title={name}>{name}</span>)}
+      {rest > 0 && <span className="rounded-full px-1.5 text-xs tabular-nums text-slate-500" title={user.projectNames.slice(visible.length).join(', ')}>+{rest}</span>}
+    </div>
+  );
+}
+
+function RoleSelect({ value, onChange, disabled, label }: { value: string; onChange: (role: string) => void; disabled?: boolean; label: string }) {
+  return (
+    <PillSelect tone={roleTone(value)} value={value} disabled={disabled} aria-label={label} onChange={(event) => onChange(event.target.value)}>
+      {ROLE_CHOICES.map((option) => <option key={option.key} value={option.key}>{option.title}</option>)}
+    </PillSelect>
+  );
+}
+
+function ProjectPicker({ projects, selected, onToggle, hint, columns = 3 }: { projects: UsersData['projects']; selected: number[]; onToggle: (id: number) => void; hint?: string; columns?: 1 | 3 }) {
+  const [filter, setFilter] = useState('');
+  const visible = projects.filter((project) => project.name.toLowerCase().includes(filter.trim().toLowerCase()));
+  if (projects.length === 0) return <p className="text-sm text-slate-500">Aún no hay proyectos activos.</p>;
+  return (
+    <div className="space-y-3">
+      {hint && <p className="text-xs text-slate-500">{hint}</p>}
+      {projects.length > 8 && <SearchField value={filter} onChange={setFilter} placeholder="Filtrar proyectos" />}
+      <div className={`grid max-h-60 gap-1 overflow-y-auto ${columns === 3 ? 'sm:grid-cols-2 lg:grid-cols-3' : ''}`}>
+        {visible.map((project) => {
+          const checked = selected.includes(project.id);
+          return (
+            <label key={project.id} className={`flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500/25 ${checked ? 'bg-brand-50/70 text-slate-900' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <input type="checkbox" className="sr-only" checked={checked} onChange={() => onToggle(project.id)} />
+              <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${checked ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white'}`}>
+                {checked && <Check className="h-3 w-3" strokeWidth={3} />}
+              </span>
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: project.color }} />
+              <span className="truncate">{project.name}</span>
+            </label>
+          );
+        })}
+        {visible.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">Ningún proyecto coincide.</p>}
+      </div>
+    </div>
+  );
+}
+
+function PaginationControls({ pagination, onChange }: { pagination: UsersData['pagination']; onChange: (page: number) => void }) {
+  if (pagination.pages <= 1) return null;
   const pages = Array.from(new Set([1, pagination.page - 1, pagination.page, pagination.page + 1, pagination.pages]))
     .filter((value) => value >= 1 && value <= pagination.pages)
     .sort((a, b) => a - b);
+  const from = (pagination.page - 1) * pagination.perPage + 1;
+  const to = Math.min(pagination.page * pagination.perPage, pagination.total);
 
   return (
-    <nav className="flex flex-col items-center justify-between gap-3 sm:flex-row" aria-label="Paginación">
-      <p className="text-xs text-slate-500">Mostrando <strong className="text-slate-800">{(pagination.page - 1) * pagination.perPage + 1}–{Math.min(pagination.page * pagination.perPage, pagination.total)}</strong> de <strong className="text-slate-800">{pagination.total}</strong></p>
-      <div className="flex items-center gap-1">
-        {pagination.page > 1 && <button type="button" onClick={() => onChange(pagination.page - 1)} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100" aria-label="Página anterior">←</button>}
+    <nav className="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 sm:flex-row" aria-label="Paginación">
+      <p className="text-xs tabular-nums text-slate-500">{from}–{to} de {pagination.total}</p>
+      <div className="flex items-center gap-0.5">
+        <IconButton label="Página anterior" disabled={pagination.page <= 1} onClick={() => onChange(pagination.page - 1)}><ChevronLeft className="h-4 w-4" /></IconButton>
         {pages.map((value, index) => (
-          <span key={value} className="flex items-center gap-1">
-            {index > 0 && value - pages[index - 1] > 1 && <span className="px-1.5 text-xs text-slate-400">…</span>}
-            {value === pagination.page
-              ? <span className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white" aria-current="page">{value}</span>
-              : <button type="button" onClick={() => onChange(value)} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100">{value}</button>}
+          <span key={value} className="flex items-center">
+            {index > 0 && value - pages[index - 1] > 1 && <span className="px-1 text-xs text-slate-400">…</span>}
+            <button
+              type="button"
+              onClick={() => onChange(value)}
+              aria-current={value === pagination.page ? 'page' : undefined}
+              className={`h-8 min-w-8 rounded-full px-2 text-xs font-medium tabular-nums transition ${value === pagination.page ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+            >
+              {value}
+            </button>
           </span>
         ))}
-        {pagination.page < pagination.pages && <button type="button" onClick={() => onChange(pagination.page + 1)} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100" aria-label="Página siguiente">→</button>}
+        <IconButton label="Página siguiente" disabled={pagination.page >= pagination.pages} onClick={() => onChange(pagination.page + 1)}><ChevronRight className="h-4 w-4" /></IconButton>
       </div>
     </nav>
   );

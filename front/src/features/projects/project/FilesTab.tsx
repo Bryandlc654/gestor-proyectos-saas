@@ -2,7 +2,8 @@ import { useMutation } from '@tanstack/react-query';
 import { CheckSquare, Download, ExternalLink, Eye, FileText, Folder, FolderPlus, Image as ImageIcon, Link2, Plus, Trash2, UploadCloud, X } from 'lucide-react';
 import { useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { useConfirm, useToast } from '../../../components/feedback';
-import { Card, Input, Select } from '../../../components/ui';
+import { Select } from '../../../components/ui';
+import { CleanCard as Card, CleanInput as Input } from '../../../components/clean';
 import { apiPostRoot, apiUploadWithProgress } from '../../../lib/api';
 import { linkEmbed, PreviewModal } from './MeetingPreview';
 import { errorMessage, formatBytes, relativeTime, useProject } from './shared';
@@ -109,7 +110,7 @@ export function FilesTab() {
     <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
       {/* Carpetas */}
       <aside className="space-y-1">
-        <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Carpetas</p>
+        <p className="px-2 pb-1 text-xs font-medium text-slate-500">Carpetas</p>
         <FolderButton active={folder === 'todos'} onClick={() => setFolder('todos')} label="Todos los archivos" count={allFiles.length} />
         {folders.map((item) => (
           <div key={item.id} className="group relative">
@@ -120,7 +121,7 @@ export function FilesTab() {
         {folders.length > 0 && <FolderButton active={folder === 'sin_carpeta'} onClick={() => setFolder('sin_carpeta')} label="Sin carpeta" count={allFiles.filter((file) => !file.folderId).length} muted />}
         {perms.manageStructure && (newFolder ? (
           <form onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const name = String(new FormData(event.currentTarget).get('name') ?? '').trim(); if (name) createFolder.mutate(name); }} className="flex items-center gap-1 px-1 pt-1">
-            <Input name="name" autoFocus maxLength={100} placeholder="Nombre de carpeta" onKeyDown={(event) => { if (event.key === 'Escape') setNewFolder(false); }} className="py-1.5" />
+            <Input name="name" autoFocus maxLength={100} placeholder="Nombre de carpeta" onKeyDown={(event) => { if (event.key === 'Escape') setNewFolder(false); }} className="h-8 text-xs" />
             <button type="button" onClick={() => setNewFolder(false)} className="rounded p-1 text-slate-400 hover:text-slate-700" aria-label="Cancelar"><X className="h-4 w-4" /></button>
           </form>
         ) : (
@@ -132,7 +133,7 @@ export function FilesTab() {
         {perms.uploadFiles && taskOptions.length > 0 && (
           <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
             <label htmlFor="upload-task" className="font-medium text-slate-600">Vincular a tarea</label>
-            <Select id="upload-task" value={uploadTaskId} onChange={(event) => setUploadTaskId(event.target.value)} className="max-w-[16rem] py-1.5">
+            <Select id="upload-task" value={uploadTaskId} onChange={(event) => setUploadTaskId(event.target.value)} className="max-w-[16rem] h-9">
               <option value="">Ninguna (archivo del proyecto)</option>
               {taskOptions.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
             </Select>
@@ -149,14 +150,14 @@ export function FilesTab() {
             <UploadCloud className={`h-7 w-7 ${dragging ? 'text-brand-600' : 'text-slate-400'}`} />
             {progress ? (
               <>
-                <p className="text-xs font-semibold text-slate-700">{progress.total > 1 ? `Subiendo ${Math.min(progress.done + 1, progress.total)} de ${progress.total} · ` : 'Subiendo · '}{progress.percent}%</p>
-                <p className="max-w-[16rem] truncate text-[11px] text-slate-400">{progress.name}</p>
+                <p className="text-xs font-medium text-slate-900">{progress.total > 1 ? `Subiendo ${Math.min(progress.done + 1, progress.total)} de ${progress.total} · ` : 'Subiendo · '}{progress.percent}%</p>
+                <p className="max-w-[16rem] truncate text-xs text-slate-500">{progress.name}</p>
                 <div className="h-1.5 w-48 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${Math.min(100, ((progress.done + (progress.done < progress.total ? progress.percent / 100 : 0)) / progress.total) * 100)}%` }} /></div>
               </>
             ) : (
               <>
-                <p className="text-xs font-semibold text-slate-700">Arrastra archivos aquí o <span className="text-brand-600">haz clic para elegir</span></p>
-                <p className="text-[11px] text-slate-400">Puedes subir varios a la vez · máximo 50 MB cada uno{activeFolder ? ` · se guardarán en "${activeFolder.name}"` : ''}</p>
+                <p className="text-xs font-medium text-slate-900">Arrastra archivos aquí o <span className="text-brand-600">haz clic para elegir</span></p>
+                <p className="text-xs text-slate-500">Puedes subir varios a la vez · máximo 50 MB cada uno{activeFolder ? ` · se guardarán en "${activeFolder.name}"` : ''}</p>
               </>
             )}
             <input ref={inputRef} type="file" multiple className="hidden" onChange={(event) => { if (event.target.files) void uploadAll(event.target.files); event.target.value = ''; }} />
@@ -166,11 +167,11 @@ export function FilesTab() {
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
             <h2 className="text-sm font-semibold text-slate-800">{activeFolder ? activeFolder.name : folder === 'sin_carpeta' ? 'Sin carpeta' : 'Archivos'}</h2>
-            <span className="text-[11px] text-slate-400">{files.length} archivo{files.length === 1 ? '' : 's'}</span>
+            <span className="text-xs text-slate-500">{files.length} archivo{files.length === 1 ? '' : 's'}</span>
           </div>
-          {preview && <p className="px-5 py-3 text-[11px] text-slate-500">En la vista de cliente solo se muestran los archivos que el propio cliente subió.</p>}
+          {preview && <p className="px-5 py-3 text-xs text-slate-500">En la vista de cliente solo se muestran los archivos que el propio cliente subió.</p>}
           {files.length === 0 ? (
-            <p className="px-5 py-10 text-center text-xs text-slate-400">{perms.uploadFiles ? 'No hay archivos aquí. Arrastra el primero a la zona de arriba.' : 'No hay archivos.'}</p>
+            <p className="px-5 py-10 text-center text-xs text-slate-500">{perms.uploadFiles ? 'No hay archivos aquí. Arrastra el primero a la zona de arriba.' : 'No hay archivos.'}</p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {files.map((file, index) => {
@@ -185,17 +186,17 @@ export function FilesTab() {
                       ) : (
                         <span className={`relative flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl ${isImage ? 'bg-cyan-50 text-cyan-600' : 'bg-brand-50 text-brand-600'}`}>
                           {isImage ? <ImageIcon className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
-                          {badge && <span className="absolute -bottom-1 -right-1 rounded bg-white px-0.5 text-[8px] font-bold uppercase leading-tight text-slate-500 ring-1 ring-slate-200">{badge}</span>}
+                          {badge && <span className="absolute -bottom-1 -right-1 rounded bg-white px-0.5 text-[8px] font-medium leading-tight text-slate-500 ring-1 ring-slate-200">{badge}</span>}
                         </span>
                       )}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-xs font-semibold text-slate-800 group-hover:text-brand-700">{file.name}</span>
-                        <span className="block truncate text-[11px] text-slate-400">{formatBytes(file.size)} · {file.user ?? 'Sistema'} · {relativeTime(file.createdAt)}{folderName ? ` · ${folderName}` : ''}</span>
+                        <span className="block truncate text-xs text-slate-500">{formatBytes(file.size)} · {file.user ?? 'Sistema'} · {relativeTime(file.createdAt)}{folderName ? ` · ${folderName}` : ''}</span>
                       </span>
                     </button>
                     {file.taskId && file.taskTitle && <TaskChip title={file.taskTitle} onClick={() => openTask(file.taskId!)} />}
-                    {file.previewUrl && <button type="button" onClick={() => setPreviewIndex(index)} className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-brand-600" title="Vista previa" aria-label={`Vista previa de ${file.name}`}><Eye className="h-4 w-4" /></button>}
-                    <a href={file.downloadUrl} className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-brand-600" title="Descargar"><Download className="h-4 w-4" /></a>
+                    {file.previewUrl && <button type="button" onClick={() => setPreviewIndex(index)} className="rounded-full p-1.5 text-slate-400 hover:bg-white hover:text-brand-600" title="Vista previa" aria-label={`Vista previa de ${file.name}`}><Eye className="h-4 w-4" /></button>}
+                    <a href={file.downloadUrl} className="rounded-full p-1.5 text-slate-400 hover:bg-white hover:text-brand-600" title="Descargar"><Download className="h-4 w-4" /></a>
                     {canDeleteFile(file) && <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar archivo', description: file.name, confirmLabel: 'Eliminar', tone: 'danger' })) removeFile.mutate(file.id); }} className="rounded-lg p-1.5 text-slate-300 opacity-0 transition hover:bg-white hover:text-rose-600 group-hover:opacity-100" title="Eliminar"><Trash2 className="h-4 w-4" /></button>}
                   </li>
                 );
@@ -207,33 +208,33 @@ export function FilesTab() {
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Link2 className="h-4 w-4 text-slate-400" />Enlaces</h2>
-            {perms.manageStructure && !newLink && <button type="button" onClick={() => setNewLink(true)} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"><Plus className="h-3.5 w-3.5" />Añadir enlace</button>}
+            {perms.manageStructure && !newLink && <button type="button" onClick={() => setNewLink(true)} className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700"><Plus className="h-3.5 w-3.5" />Añadir enlace</button>}
           </div>
           {newLink && (
             <form onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = new FormData(event.currentTarget); createLink.mutate({ title: String(form.get('title') ?? ''), url: String(form.get('url') ?? ''), task_id: String(form.get('task_id') ?? '') || undefined }); }} className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-5 py-3">
               <Input name="title" required autoFocus placeholder="Título (ej: Figma)" className="max-w-[12rem]" />
               <Input name="url" type="url" required placeholder="https://..." className="min-w-[12rem] flex-1" />
               {taskOptions.length > 0 && (
-                <Select name="task_id" defaultValue="" aria-label="Vincular a tarea" className="max-w-[12rem]">
+                <Select name="task_id" defaultValue="" aria-label="Vincular a tarea" className="max-w-[12rem] h-9">
                   <option value="">Sin tarea</option>
                   {taskOptions.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
                 </Select>
               )}
-              <button type="submit" disabled={createLink.isPending} className="rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60">Añadir</button>
+              <button type="submit" disabled={createLink.isPending} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Añadir</button>
               <button type="button" onClick={() => setNewLink(false)} className="rounded-xl px-2 py-2 text-xs text-slate-500 hover:bg-slate-100">Cancelar</button>
             </form>
           )}
-          {links.length === 0 ? <p className="px-5 py-6 text-center text-xs text-slate-400">Sin enlaces. Guarda aquí Figma, Drive, el sitio en staging…</p> : (
+          {links.length === 0 ? <p className="px-5 py-6 text-center text-xs text-slate-500">Sin enlaces. Guarda aquí Figma, Drive, el sitio en staging…</p> : (
             <ul className="divide-y divide-slate-100">
               {links.map((link) => (
                 <li key={link.id} className="group flex items-center gap-3 px-5 py-2.5 hover:bg-slate-50/70">
                   <a href={link.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1">
                     <span className="block truncate text-xs font-semibold text-brand-700">{link.title}</span>
-                    <span className="block truncate text-[11px] text-slate-400">{link.url}</span>
+                    <span className="block truncate text-xs text-slate-500">{link.url}</span>
                   </a>
                   {link.taskId && link.taskTitle && <TaskChip title={link.taskTitle} onClick={() => openTask(link.taskId!)} />}
-                  {linkEmbed(link.url) && <button type="button" onClick={() => setPreviewLink({ title: link.title, url: link.url })} className="rounded-lg p-1.5 text-slate-400 hover:text-brand-600" title={`Vista previa (${linkEmbed(link.url)?.provider})`} aria-label={`Vista previa de ${link.title}`}><Eye className="h-4 w-4" /></button>}
-                  <a href={link.url} target="_blank" rel="noreferrer" className="rounded-lg p-1.5 text-slate-400 hover:text-brand-600" title="Abrir"><ExternalLink className="h-4 w-4" /></a>
+                  {linkEmbed(link.url) && <button type="button" onClick={() => setPreviewLink({ title: link.title, url: link.url })} className="rounded-full p-1.5 text-slate-400 hover:text-brand-600" title={`Vista previa (${linkEmbed(link.url)?.provider})`} aria-label={`Vista previa de ${link.title}`}><Eye className="h-4 w-4" /></button>}
+                  <a href={link.url} target="_blank" rel="noreferrer" className="rounded-full p-1.5 text-slate-400 hover:text-brand-600" title="Abrir"><ExternalLink className="h-4 w-4" /></a>
                   {perms.manageStructure && <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar enlace', description: link.title, confirmLabel: 'Eliminar', tone: 'danger' })) removeLink.mutate(link.id); }} className="rounded-lg p-1.5 text-slate-300 opacity-0 transition hover:text-rose-600 group-hover:opacity-100" title="Eliminar enlace"><Trash2 className="h-4 w-4" /></button>}
                 </li>
               ))}
@@ -269,7 +270,7 @@ function fileBadge(name: string): string | null {
 
 function TaskChip({ title, onClick }: { title: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="inline-flex max-w-[11rem] flex-shrink-0 items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700 transition hover:bg-brand-100" title={`Vinculado a la tarea: ${title}`}>
+    <button type="button" onClick={onClick} className="inline-flex max-w-[11rem] flex-shrink-0 items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100" title={`Vinculado a la tarea: ${title}`}>
       <CheckSquare className="h-3 w-3 flex-shrink-0" /><span className="truncate">{title}</span>
     </button>
   );
@@ -280,7 +281,7 @@ function FolderButton({ active, onClick, label, count, color, muted }: { active:
     <button type="button" onClick={onClick} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 pr-7 text-left text-xs transition ${active ? 'bg-brand-50 font-semibold text-brand-700' : `${muted ? 'text-slate-400' : 'text-slate-600'} hover:bg-slate-100`}`}>
       <Folder className="h-4 w-4 flex-shrink-0" style={color && !active ? { color } : undefined} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span className="text-[10px] tabular-nums text-slate-400">{count}</span>
+      <span className="text-xs tabular-nums text-slate-500">{count}</span>
     </button>
   );
 }

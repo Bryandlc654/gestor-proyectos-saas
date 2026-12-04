@@ -65,7 +65,7 @@ if (in_array($type, ['all', 'tasks'], true)) {
         $params[] = $filterProject;
     }
     if ($mine) {
-        $where[] = 't.assigned_user_id = ?';
+        $where[] = 'EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = t.id AND ta.user_id = ?)';
         $params[] = $userId;
     }
     if (!$showDone) {
@@ -179,7 +179,7 @@ if (in_array($type, ['all', 'tasks'], true)) {
         $params[] = $filterProject;
     }
     if ($mine) {
-        $where[] = 't.assigned_user_id = ?';
+        $where[] = 'EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = t.id AND ta.user_id = ?)';
         $params[] = $userId;
     }
     if (!$showDone) {

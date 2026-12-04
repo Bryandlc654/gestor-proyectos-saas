@@ -2,10 +2,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckSquare, ListChecks, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { LoadingButton, useConfirm, useToast } from '../../../components/feedback';
-import { ErrorState, Input, Select } from '../../../components/ui';
+import { ErrorState, Select } from '../../../components/ui';
 import { apiPostRoot } from '../../../lib/api';
 import type { ProjectTabsData } from '../../../types';
 import { errorMessage, FieldLabel, ModalActions, ModalShell, useProject } from './shared';
+import { CleanInput as Input } from '../../../components/clean';
 
 export function ChecklistsView() {
   const { projectId, data, tabs, perms, openTask, refresh } = useProject();
@@ -66,11 +67,11 @@ export function ChecklistsView() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-xs text-slate-500">{checklists.length} lista{checklists.length === 1 ? '' : 's'} · los checklists vinculados también aparecen dentro de su tarea.</p>
-        {perms.manageChecklists && <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-brand-700"><Plus className="h-3.5 w-3.5" />Nueva lista</button>}
+        {perms.manageChecklists && <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Plus className="h-3.5 w-3.5" />Nueva lista</button>}
       </div>
 
       {checklists.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-12 text-center">
+        <div className="rounded-2xl p-12 text-center bg-slate-50/70">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600"><ListChecks className="h-6 w-6" /></div>
           <h3 className="text-sm font-semibold text-slate-800">No hay listas de verificación</h3>
           <p className="mt-1 text-xs text-slate-500">Crea un checklist para asegurar los requisitos de calidad.</p>
@@ -78,12 +79,12 @@ export function ChecklistsView() {
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {checklists.map((checklist) => (
-            <div key={checklist.id} className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+            <div key={checklist.id} className="space-y-3 rounded-2xl border border-slate-200/70 bg-white p-5 shadow-2xs">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="truncate text-sm font-semibold text-slate-900">{checklist.title}</h3>
-                  {checklist.taskId && checklist.taskTitle && <button type="button" onClick={() => openTask(checklist.taskId!)} className="mt-1 inline-flex max-w-full items-center gap-1 rounded-md bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-700 hover:bg-brand-100"><CheckSquare className="h-3 w-3" /><span className="truncate">Tarea: {checklist.taskTitle}</span></button>}
-                  <p className="mt-1 text-[11px] text-slate-400">{checklist.completed} de {checklist.total} pasos · {checklist.percentage}%</p>
+                  {checklist.taskId && checklist.taskTitle && <button type="button" onClick={() => openTask(checklist.taskId!)} className="mt-1 inline-flex max-w-full items-center gap-1 rounded-md bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 hover:bg-brand-100"><CheckSquare className="h-3 w-3" /><span className="truncate">Tarea: {checklist.taskTitle}</span></button>}
+                  <p className="mt-1 text-xs text-slate-500">{checklist.completed} de {checklist.total} pasos · {checklist.percentage}%</p>
                 </div>
                 {perms.manageChecklists && <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar checklist', description: checklist.title, confirmLabel: 'Eliminar', tone: 'danger' })) deleteChecklist.mutate(checklist.id); }} className="rounded p-1 text-slate-400 hover:text-rose-600" title="Eliminar checklist"><Trash2 className="h-4 w-4" /></button>}
               </div>
@@ -137,10 +138,10 @@ function NewChecklistModal({ tasks, onClose }: { tasks: Array<{ id: number; titl
   return (
     <ModalShell title="Nueva lista de verificación" subtitle="Checklist del proyecto" onClose={onClose}>
       <form className="space-y-4 p-6" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
-        <div><FieldLabel>Nombre de la lista *</FieldLabel><Input value={title} onChange={(event) => setTitle(event.target.value)} required autoFocus placeholder="Ej: Control de calidad" className="px-3.5 py-2.5 text-sm" /></div>
-        <div><FieldLabel>Vincular a una tarea (opcional)</FieldLabel><Select value={taskId} onChange={(event) => setTaskId(event.target.value)} className="w-full px-3.5 py-2.5"><option value="">Sin tarea (lista del proyecto)</option>{tasks.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}</Select></div>
+        <div><FieldLabel>Nombre de la lista *</FieldLabel><Input value={title} onChange={(event) => setTitle(event.target.value)} required autoFocus placeholder="Ej: Control de calidad" /></div>
+        <div><FieldLabel>Vincular a una tarea (opcional)</FieldLabel><Select value={taskId} onChange={(event) => setTaskId(event.target.value)} className="w-full h-9"><option value="">Sin tarea (lista del proyecto)</option>{tasks.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}</Select></div>
         {create.isError && <ErrorState message={errorMessage(create.error, 'No se pudo crear la lista.')} />}
-        <ModalActions onCancel={onClose}><LoadingButton type="submit" pending={create.isPending} disabled={!title.trim()} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">Crear lista</LoadingButton></ModalActions>
+        <ModalActions onCancel={onClose}><LoadingButton type="submit" pending={create.isPending} disabled={!title.trim()} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Crear lista</LoadingButton></ModalActions>
       </form>
     </ModalShell>
   );
