@@ -65,17 +65,45 @@ if (!headers_sent()) {
     }
 }
 
+// Sesión persistente: 30 días renovables con el uso. Con 'lifetime' => 0 la cookie moría al cerrar
+// el navegador (o la app instalada en el móvil) y el hosting borraba la sesión a los 24 min sin uso.
+const SESSION_LIFETIME = 60 * 60 * 24 * 30;
+
 if (session_status() === PHP_SESSION_NONE) {
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
+    ini_set('session.gc_maxlifetime', (string)SESSION_LIFETIME);
+    // Carpeta propia (storage/ no es accesible por web): la limpieza de sesiones del servidor
+    // compartido usa su propio plazo corto y no debe tocar las nuestras.
+    $sessionDir = dirname(__DIR__) . '/storage/sessions';
+    if (!is_dir($sessionDir)) {
+        @mkdir($sessionDir, 0700, true);
+    }
+    if (is_dir($sessionDir) && is_writable($sessionDir)) {
+        session_save_path($sessionDir);
+    }
     session_set_cookie_params([
-        'lifetime' => 0,
+        'lifetime' => SESSION_LIFETIME,
         'path'     => '/',
         'secure'   => isHttps(),
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
     session_start();
+
+    // PHP solo envía la cookie al crear la sesión: la renovamos una vez al día para que caduque
+    // por inactividad (30 días sin entrar) y no a los 30 días del primer inicio de sesión.
+    if (!empty($_SESSION['user_id']) && !headers_sent()
+        && (int)($_SESSION['cookie_renewed_at'] ?? 0) < time() - 86400) {
+        $_SESSION['cookie_renewed_at'] = time();
+        setcookie(session_name(), session_id(), [
+            'expires'  => time() + SESSION_LIFETIME,
+            'path'     => '/',
+            'secure'   => isHttps(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
 }
 
 // Flags para incrustar JSON de forma segura dentro de <script> (evita romper con </script>)
