@@ -5,7 +5,8 @@ import { AssigneePicker, parseAssigneeIds } from './AssigneePicker';
 import { apiPostRoot, apiUploadRoot } from '../../lib/api';
 import { COMMENT_IMAGE_ACCEPT, commentImageError } from '../../lib/upload';
 import type { TaskStatus } from '../../types';
-import { ErrorState, Input, Select, Skeleton } from '../../components/ui';
+import { ErrorState, Select, Skeleton } from '../../components/ui';
+import { CleanInput as Input } from '../../components/clean';
 import { LoadingButton, Modal, useConfirm, useToast } from '../../components/feedback';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 
@@ -100,10 +101,10 @@ interface TaskDetailData {
 }
 
 const PRIORITY_STYLES: Record<string, string> = {
-  urgente: 'border-rose-200 bg-rose-50 text-rose-700',
-  alta: 'border-amber-200 bg-amber-50 text-amber-700',
-  media: 'border-indigo-200 bg-indigo-50 text-indigo-700',
-  baja: 'border-slate-200 bg-slate-50 text-slate-600',
+  urgente: 'bg-rose-50 text-rose-700',
+  alta: 'bg-amber-50 text-amber-700',
+  media: 'bg-violet-50 text-violet-700',
+  baja: 'bg-slate-100 text-slate-600',
 };
 
 const PRIORITIES = ['baja', 'media', 'alta', 'urgente'];
@@ -479,28 +480,28 @@ export function TaskDetailModal({
     <Modal open={taskId !== null} onClose={requestClose} panelClassName="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-2xl">
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-3 sm:px-6">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {task && <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${PRIORITY_STYLES[task.priority] ?? PRIORITY_STYLES.baja}`}>{task.priority}</span>}
+          {task && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ${PRIORITY_STYLES[task.priority] ?? PRIORITY_STYLES.baja}`}>{task.priority}</span>}
           {task && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statuses.find((status) => status.key === task.status)?.kind === 'done' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>{statuses.find((status) => status.key === task.status)?.label ?? task.status}</span>}
           {detail?.is_blocked && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">Bloqueada</span>}
         </div>
         <div className="flex flex-shrink-0 items-center gap-1.5">
           {taskIds.length > 0 && (
-            <div className="mr-1 flex items-center rounded-lg border border-slate-200 bg-white">
-              <button type="button" disabled={previousTaskId === null} onClick={() => { if (previousTaskId !== null) void openTask(previousTaskId); }} className="rounded-l-lg p-1.5 text-slate-400 transition hover:bg-slate-50 hover:text-slate-700 disabled:opacity-30" title="Tarea anterior"><ChevronLeft className="h-4 w-4" /></button>
-              <span className="border-x border-slate-100 px-1 text-[9px] font-semibold tabular-nums text-slate-400">{taskIndex >= 0 ? `${taskIndex + 1}/${taskIds.length}` : '—'}</span>
-              <button type="button" disabled={nextTaskId === null} onClick={() => { if (nextTaskId !== null) void openTask(nextTaskId); }} className="rounded-r-lg p-1.5 text-slate-400 transition hover:bg-slate-50 hover:text-slate-700 disabled:opacity-30" title="Tarea siguiente"><ChevronRight className="h-4 w-4" /></button>
+            <div className="mr-1 flex items-center rounded-full border border-slate-200 bg-white">
+              <button type="button" disabled={previousTaskId === null} onClick={() => { if (previousTaskId !== null) void openTask(previousTaskId); }} className="rounded-l-full py-1.5 pl-2 pr-1.5 text-slate-400 transition hover:bg-slate-50 hover:text-slate-700 disabled:opacity-30" title="Tarea anterior"><ChevronLeft className="h-4 w-4" /></button>
+              <span className="border-x border-slate-100 px-1.5 text-xs font-medium tabular-nums text-slate-500">{taskIndex >= 0 ? `${taskIndex + 1}/${taskIds.length}` : '—'}</span>
+              <button type="button" disabled={nextTaskId === null} onClick={() => { if (nextTaskId !== null) void openTask(nextTaskId); }} className="rounded-r-full py-1.5 pl-1.5 pr-2 text-slate-400 transition hover:bg-slate-50 hover:text-slate-700 disabled:opacity-30" title="Tarea siguiente"><ChevronRight className="h-4 w-4" /></button>
             </div>
           )}
           {permissions?.can_edit && (
-            <button type="button" onClick={() => void toggleEditing()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50">
+            <button type="button" onClick={() => void toggleEditing()} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">
               <Pencil className="h-3.5 w-3.5 text-brand-600" />
               <span className="hidden sm:inline">{editing ? 'Cerrar edición' : 'Editar tarea'}</span>
             </button>
           )}
           {permissions?.can_delete && task && (
-            <button type="button" onClick={deleteTask} disabled={busy === 'delete-task'} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-60" title="Eliminar tarea"><Trash2 className="h-4 w-4" /></button>
+            <button type="button" onClick={deleteTask} disabled={busy === 'delete-task'} className="rounded-full p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-60" title="Eliminar tarea"><Trash2 className="h-4 w-4" /></button>
           )}
-          <button type="button" onClick={() => void requestClose()} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" aria-label="Cerrar detalle"><X className="h-5 w-5" /></button>
+          <button type="button" onClick={() => void requestClose()} className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" aria-label="Cerrar detalle"><X className="h-5 w-5" /></button>
         </div>
       </div>
 
@@ -518,7 +519,7 @@ export function TaskDetailModal({
         {detail && task && (
           <div className="space-y-5">
             {detail.parent && (
-              <p className="flex items-center gap-1 text-[11px] text-slate-500">
+              <p className="flex items-center gap-1 text-xs text-slate-500">
                 <ListTree className="h-3.5 w-3.5" /> Subtarea de{' '}
                 <button type="button" onClick={() => openTask(detail.parent!.id)} className="font-semibold text-brand-700 hover:underline">{detail.parent.title}</button>
               </p>
@@ -534,7 +535,7 @@ export function TaskDetailModal({
               }} className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:p-5">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Título *</label>
-                  <Input name="title" required maxLength={255} defaultValue={draft?.title ?? task.raw_title} className="px-3.5 py-2.5 text-sm" />
+                  <Input name="title" required maxLength={255} defaultValue={draft?.title ?? task.raw_title} className="h-10" />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Descripción</label>
@@ -561,11 +562,11 @@ export function TaskDetailModal({
                   </div>
                   <div>
                     <label className="mb-1.5 block text-xs font-medium text-slate-700">Fecha de inicio</label>
-                    <Input name="start_date" type="date" defaultValue={draft?.start_date ?? task.raw_start_date} className="px-3 py-2 text-xs" />
+                    <Input name="start_date" type="date" defaultValue={draft?.start_date ?? task.raw_start_date} className="text-xs" />
                   </div>
                   <div>
                     <label className="mb-1.5 block text-xs font-medium text-slate-700">Fecha límite</label>
-                    <Input name="due_date" type="date" defaultValue={draft?.due_date ?? task.raw_due_date} className="px-3 py-2 text-xs" />
+                    <Input name="due_date" type="date" defaultValue={draft?.due_date ?? task.raw_due_date} className="text-xs" />
                   </div>
                   <label className="flex items-end gap-2 pb-2 text-xs font-medium text-slate-600">
                     <input type="checkbox" name="is_milestone" defaultChecked={draft ? draft.is_milestone === 'on' : task.is_milestone} className="h-3.5 w-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
@@ -573,32 +574,32 @@ export function TaskDetailModal({
                   </label>
                 </div>
                 <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
-                  <button type="button" onClick={() => void toggleEditing()} className="rounded-xl px-4 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100">Cancelar</button>
-                  <LoadingButton type="submit" pending={busy === 'edit'} pendingLabel="Guardando…" className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-700 disabled:opacity-60">Guardar cambios</LoadingButton>
+                  <button type="button" onClick={() => void toggleEditing()} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Cancelar</button>
+                  <LoadingButton type="submit" pending={busy === 'edit'} pendingLabel="Guardando…" className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Guardar cambios</LoadingButton>
                 </div>
               </form>
             ) : (
               <div className="space-y-4">
                 <div>
                   <h2 className="text-xl font-semibold leading-tight text-slate-900 sm:text-2xl">{task.raw_title}</h2>
-                  <div className="mt-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
-                    <p className="mb-1 text-[11px] font-medium text-slate-500">Descripción</p>
+                  <div className="mt-2 rounded-2xl bg-slate-50 p-4">
+                    <p className="mb-1 text-xs font-medium text-slate-500">Descripción</p>
                     <p className="whitespace-pre-line text-xs leading-relaxed text-slate-600 sm:text-sm">{task.raw_description || 'Sin descripción detallada.'}</p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {[
-                    { label: (task.assignees?.length ?? 0) > 1 ? 'Responsables' : 'Responsable', value: task.assigned_to, icon: User, tone: 'bg-brand-50 text-brand-700' },
-                    { label: 'Fecha inicio', value: task.start_date, icon: PlayCircle, tone: 'bg-sky-50 text-sky-700' },
-                    { label: 'Fecha límite', value: task.due_date, icon: Calendar, tone: 'bg-indigo-50 text-indigo-700' },
-                    { label: 'Estado actual', value: statuses.find((status) => status.key === task.status)?.label ?? task.status, icon: Activity, tone: 'bg-amber-50 text-amber-700' },
+                    { label: (task.assignees?.length ?? 0) > 1 ? 'Responsables' : 'Responsable', value: task.assigned_to, icon: User, tone: 'bg-white text-slate-500' },
+                    { label: 'Fecha inicio', value: task.start_date, icon: PlayCircle, tone: 'bg-white text-slate-500' },
+                    { label: 'Fecha límite', value: task.due_date, icon: Calendar, tone: 'bg-white text-slate-500' },
+                    { label: 'Estado actual', value: statuses.find((status) => status.key === task.status)?.label ?? task.status, icon: Activity, tone: 'bg-white text-slate-500' },
                   ].map((meta) => (
-                    <div key={meta.label} className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/60 p-3.5">
-                      <span className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl ${meta.tone}`}><meta.icon className="h-4 w-4" /></span>
+                    <div key={meta.label} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3.5">
+                      <span className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${meta.tone}`}><meta.icon className="h-4 w-4" /></span>
                       <div className="min-w-0">
-                        <span className="block text-[11px] font-medium leading-tight text-slate-500">{meta.label}</span>
-                        <span className="mt-0.5 block truncate text-xs font-semibold text-slate-800">{meta.value}</span>
+                        <span className="block text-xs font-medium leading-tight text-slate-500">{meta.label}</span>
+                        <span className="mt-0.5 block truncate text-xs font-medium text-slate-900">{meta.value}</span>
                       </div>
                     </div>
                   ))}
@@ -608,47 +609,47 @@ export function TaskDetailModal({
 
             {!permissions?.is_cliente && (
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+                <section className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-2xs">
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-800"><ListTree className="h-3.5 w-3.5 text-brand-600" /> Subtareas <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">{detail.subtasks.length}</span></h3>
+                    <h3 className="flex items-center gap-1.5 text-xs font-medium text-slate-900"><ListTree className="h-3.5 w-3.5 text-brand-600" /> Subtareas <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">{detail.subtasks.length}</span></h3>
                     {permissions?.can_manage_subtasks && !detail.parent && (
-                      <button type="button" onClick={() => setSubtaskOpen((current) => !current)} className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2 py-1 text-[10px] font-semibold text-brand-700 transition hover:bg-brand-100"><Plus className="h-3 w-3" /> Añadir</button>
+                      <button type="button" onClick={() => setSubtaskOpen((current) => !current)} className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50 border border-slate-200"><Plus className="h-3 w-3" /> Añadir</button>
                     )}
                   </div>
                   <div className="space-y-2">
-                    {detail.subtasks.length === 0 && <p className="text-[11px] text-slate-400">Sin subtareas todavía.</p>}
+                    {detail.subtasks.length === 0 && <p className="text-xs text-slate-500">Sin subtareas todavía.</p>}
                     {detail.subtasks.map((subtask) => (
-                      <button key={subtask.id} type="button" onClick={() => openTask(subtask.id)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2 text-left transition hover:border-slate-200 hover:bg-slate-50">
+                      <button key={subtask.id} type="button" onClick={() => openTask(subtask.id)} className="flex w-full items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2 text-left transition hover:border-slate-200 hover:bg-slate-50">
                         <span className="min-w-0">
-                          <span className={`block truncate text-[11px] font-semibold ${subtask.done ? 'text-slate-400 line-through' : 'text-slate-700'}`}>{subtask.title}</span>
-                          <span className="mt-0.5 block text-[10px] text-slate-400">{subtask.assigned_to || 'Sin asignar'}{subtask.due_date ? ` · ${subtask.due_date}` : ''}</span>
+                          <span className={`block truncate text-xs font-semibold ${subtask.done ? 'text-slate-400 line-through' : 'text-slate-700'}`}>{subtask.title}</span>
+                          <span className="mt-0.5 block text-xs text-slate-500">{subtask.assigned_to || 'Sin asignar'}{subtask.due_date ? ` · ${subtask.due_date}` : ''}</span>
                         </span>
-                        <span className={`flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold ${subtask.done ? 'bg-emerald-50 text-emerald-700' : 'bg-white text-slate-500 ring-1 ring-slate-200'}`}>{subtask.status_label}</span>
+                        <span className={`flex-shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${subtask.done ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{subtask.status_label}</span>
                       </button>
                     ))}
                   </div>
                   {subtaskOpen && permissions?.can_manage_subtasks && (
                     <form onSubmit={createSubtask} className="mt-3 space-y-2 border-t border-slate-100 pt-3">
-                      <Input name="title" required maxLength={255} placeholder="Título de la subtarea" className="px-3 py-2 text-xs" />
+                      <Input name="title" required maxLength={255} placeholder="Título de la subtarea" className="h-8 text-xs" />
                       <div className="grid grid-cols-2 gap-2">
-                        <Select name="assigned_user_id" defaultValue="" className="px-2.5 py-2 text-[11px]"><option value="">Sin asignar</option>{assignees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</Select>
-                        <Input name="due_date" type="date" className="px-2.5 py-2 text-[11px]" />
-                        <Select name="priority" defaultValue="media" className="px-2.5 py-2 text-[11px]">{PRIORITIES.map((priority) => <option key={priority} value={priority}>{priority}</option>)}</Select>
-                        <LoadingButton type="submit" pending={busy === 'subtask'} className="rounded-lg bg-brand-600 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60">Crear subtarea</LoadingButton>
+                        <Select name="assigned_user_id" defaultValue="" className="px-2.5 py-2 text-xs"><option value="">Sin asignar</option>{assignees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</Select>
+                        <Input name="due_date" type="date" className="h-8 text-xs" />
+                        <Select name="priority" defaultValue="media" className="px-2.5 py-2 text-xs">{PRIORITIES.map((priority) => <option key={priority} value={priority}>{priority}</option>)}</Select>
+                        <LoadingButton type="submit" pending={busy === 'subtask'} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-7 px-2.5 text-xs">Crear subtarea</LoadingButton>
                       </div>
                     </form>
                   )}
                 </section>
 
-                <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
-                  <h3 className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-slate-800"><Link2 className="h-3.5 w-3.5 text-brand-600" /> Dependencias</h3>
-                  {detail.is_blocked && <div className="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-[10px] font-medium text-rose-700">Esta tarea está bloqueada por dependencias sin completar.</div>}
-                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Bloqueada por</p>
+                <section className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-2xs">
+                  <h3 className="mb-3 flex items-center gap-1.5 text-xs font-medium text-slate-900"><Link2 className="h-3.5 w-3.5 text-brand-600" /> Dependencias</h3>
+                  {detail.is_blocked && <div className="mb-2 rounded-2xl bg-rose-50 px-2.5 py-2 text-xs font-medium text-rose-700">Esta tarea está bloqueada por dependencias sin completar.</div>}
+                  <p className="mb-1 text-xs font-medium text-slate-500">Bloqueada por</p>
                   <div className="space-y-1.5">
-                    {detail.blocked_by.length === 0 && <p className="text-[11px] text-slate-400">Sin dependencias.</p>}
+                    {detail.blocked_by.length === 0 && <p className="text-xs text-slate-500">Sin dependencias.</p>}
                     {detail.blocked_by.map((dependency) => (
-                      <div key={dependency.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 px-2.5 py-1.5">
-                        <button type="button" onClick={() => openTask(dependency.id)} className={`min-w-0 truncate text-left text-[11px] font-medium ${dependency.done ? 'text-slate-400 line-through' : 'text-slate-700'} hover:text-brand-600`}>{dependency.title}</button>
+                      <div key={dependency.id} className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50 px-2.5 py-1.5">
+                        <button type="button" onClick={() => openTask(dependency.id)} className={`min-w-0 truncate text-left text-xs font-medium ${dependency.done ? 'text-slate-400 line-through' : 'text-slate-700'} hover:text-brand-600`}>{dependency.title}</button>
                         {permissions?.can_manage_dependencies && <button type="button" onClick={() => removeDependency(dependency.id)} disabled={busy === `dependency-${dependency.id}`} className="rounded p-0.5 text-slate-300 transition hover:text-rose-600 disabled:opacity-50" title="Quitar dependencia"><X className="h-3 w-3" /></button>}
                       </div>
                     ))}
@@ -657,20 +658,20 @@ export function TaskDetailModal({
                     <div className="mt-2">
                       {dependencyOpen ? (
                         <form onSubmit={addDependency} className="flex gap-1.5">
-                          <Select value={dependencyId} onChange={(event) => setDependencyId(event.target.value)} className="min-w-0 flex-1 px-2 py-1.5 text-[11px]"><option value="">Selecciona una tarea…</option>{detail.dependency_options.map((option) => <option key={option.id} value={option.id}>{option.title}</option>)}</Select>
-                          <button type="submit" disabled={busy === 'dependency'} className="rounded-lg bg-brand-600 px-2.5 py-1.5 text-[10px] font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60">Vincular</button>
+                          <Select value={dependencyId} onChange={(event) => setDependencyId(event.target.value)} className="min-w-0 flex-1 px-2 py-1.5 text-xs"><option value="">Selecciona una tarea…</option>{detail.dependency_options.map((option) => <option key={option.id} value={option.id}>{option.title}</option>)}</Select>
+                          <button type="submit" disabled={busy === 'dependency'} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-7 px-2.5 text-xs">Vincular</button>
                         </form>
                       ) : (
-                        <button type="button" onClick={() => setDependencyOpen(true)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-50"><Plus className="h-3 w-3" /> Añadir dependencia</button>
+                        <button type="button" onClick={() => setDependencyOpen(true)} className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-50"><Plus className="h-3 w-3" /> Añadir dependencia</button>
                       )}
                     </div>
                   )}
                   {detail.blocks.length > 0 && (
                     <>
-                      <p className="mb-1 mt-3 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Bloquea a</p>
+                      <p className="mb-1 mt-3 text-xs font-medium text-slate-500">Bloquea a</p>
                       <div className="space-y-1.5">
                         {detail.blocks.map((dependent) => (
-                          <button key={dependent.id} type="button" onClick={() => openTask(dependent.id)} className="block w-full truncate rounded-lg border border-slate-100 bg-slate-50/60 px-2.5 py-1.5 text-left text-[11px] font-medium text-slate-700 transition hover:text-brand-600">{dependent.title}</button>
+                          <button key={dependent.id} type="button" onClick={() => openTask(dependent.id)} className="block w-full truncate rounded-2xl bg-slate-50 px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:text-brand-600">{dependent.title}</button>
                         ))}
                       </div>
                     </>
@@ -687,8 +688,8 @@ export function TaskDetailModal({
                     const active = tab === item.key;
                     const count = item.key === 'comments' ? detail.comments.length : item.key === 'checklists' ? detail.checklists.length : detail.files.length + detail.links.length;
                     return (
-                      <button key={item.key} type="button" onClick={() => setTab(item.key)} className={`flex items-center gap-1.5 border-b-2 pb-2.5 transition ${active ? 'border-slate-900 font-semibold text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
-                        <Icon className="h-3.5 w-3.5" /> {item.label} <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-500'}`}>{count}</span>
+                      <button key={item.key} type="button" onClick={() => setTab(item.key)} className={`flex items-center gap-1.5 border-b-2 pb-2.5 transition ${active ? 'border-slate-900 font-medium text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-900'}`}>
+                        <Icon className="h-3.5 w-3.5" /> {item.label} <span className={`rounded-full px-1.5 py-px text-[11px] font-medium tabular-nums ${active ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-500'}`}>{count}</span>
                       </button>
                     );
                   })}
@@ -705,26 +706,26 @@ export function TaskDetailModal({
                         </div>
                       )}
                       <div className="flex items-center justify-between gap-2">
-                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:bg-white hover:text-slate-800">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium text-slate-500 transition hover:bg-white hover:text-slate-800">
                           <ImageIcon className="h-3.5 w-3.5" />Imagen
                           <input type="file" accept={COMMENT_IMAGE_ACCEPT} className="hidden" onChange={(event) => { pickCommentImage(event.target.files?.[0]); event.target.value = ''; }} />
                         </label>
-                        <LoadingButton type="submit" pending={busy === 'comment'} disabled={commentText.trim() === '' && !commentImage} className="rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50">Enviar comentario</LoadingButton>
+                        <LoadingButton type="submit" pending={busy === 'comment'} disabled={commentText.trim() === '' && !commentImage} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Enviar comentario</LoadingButton>
                       </div>
                     </form>
-                    {detail.comments.length === 0 && <p className="py-4 text-center text-[11px] text-slate-400">Sin comentarios todavía.</p>}
+                    {detail.comments.length === 0 && <p className="py-4 text-center text-xs text-slate-500">Sin comentarios todavía.</p>}
                     {detail.comments.map((comment) => (
-                      <div key={comment.id} className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/60 p-3">
-                        <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-brand-50 text-[9px] font-bold text-brand-700">{comment.initials}</span>
+                      <div key={comment.id} className="flex items-start gap-3 rounded-2xl bg-slate-50 p-3">
+                        <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700">{comment.initials}</span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-[11px] font-semibold text-slate-700">{comment.author_name}</p>
+                            <p className="text-xs font-medium text-slate-900">{comment.author_name}</p>
                             <div className="flex items-center gap-1">
-                              <span className="text-[10px] text-slate-400">{comment.created_at}</span>
+                              <span className="text-xs text-slate-500">{comment.created_at}</span>
                               {comment.can_manage && <button type="button" onClick={() => deleteComment(comment.id)} disabled={busy === `comment-delete-${comment.id}`} className="rounded p-0.5 text-slate-300 transition hover:text-rose-600 disabled:opacity-50" title="Eliminar comentario"><Trash2 className="h-3 w-3" /></button>}
                             </div>
                           </div>
-                          <p className="mt-1 whitespace-pre-line text-[11px] leading-relaxed text-slate-600">{comment.raw_content}</p>
+                          <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-600">{comment.raw_content}</p>
                           {comment.image_url && <a href={rootUrl(comment.image_url)} target="_blank" rel="noreferrer"><img src={rootUrl(comment.image_url)} alt="Adjunto del comentario" className="mt-2 max-h-48 rounded-lg border border-slate-200 object-cover" /></a>}
                         </div>
                       </div>
@@ -736,19 +737,19 @@ export function TaskDetailModal({
                   <div className="space-y-3">
                     {permissions?.can_manage_checklists && (
                       <form onSubmit={addChecklist} className="flex items-center gap-2">
-                        <Input value={newChecklist} onChange={(event) => setNewChecklist(event.target.value)} placeholder="+ Crear nueva lista de pasos…" className="flex-1 px-3 py-2 text-xs" />
-                        <LoadingButton type="submit" pending={busy === 'checklist'} className="rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60">Crear lista</LoadingButton>
+                        <Input value={newChecklist} onChange={(event) => setNewChecklist(event.target.value)} placeholder="+ Crear nueva lista de pasos…" className="flex-1 text-xs" />
+                        <LoadingButton type="submit" pending={busy === 'checklist'} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Crear lista</LoadingButton>
                       </form>
                     )}
-                    {detail.checklists.length === 0 && <p className="py-4 text-center text-[11px] text-slate-400">Sin checklists todavía.</p>}
+                    {detail.checklists.length === 0 && <p className="py-4 text-center text-xs text-slate-500">Sin checklists todavía.</p>}
                     {detail.checklists.map((checklist) => {
                       const done = checklist.items.filter((item) => item.is_completed === 1).length;
                       return (
-                        <section key={checklist.id} className="rounded-2xl border border-slate-200/80 bg-white p-3.5">
+                        <section key={checklist.id} className="rounded-2xl border border-slate-200/70 bg-white p-3.5">
                           <div className="mb-2 flex items-center justify-between gap-2">
                             <div className="flex min-w-0 items-center gap-2">
-                              <h4 className="truncate text-xs font-semibold text-slate-800">{checklist.title}</h4>
-                              <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">{done}/{checklist.items.length}</span>
+                              <h4 className="truncate text-xs font-medium text-slate-900">{checklist.title}</h4>
+                              <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">{done}/{checklist.items.length}</span>
                             </div>
                             {permissions?.can_manage_checklists && <button type="button" onClick={() => deleteChecklist(checklist.id, checklist.title)} disabled={busy === `checklist-delete-${checklist.id}`} className="rounded p-0.5 text-slate-300 transition hover:text-rose-600 disabled:opacity-50" title="Eliminar checklist"><Trash2 className="h-3.5 w-3.5" /></button>}
                           </div>
@@ -756,15 +757,15 @@ export function TaskDetailModal({
                             {checklist.items.map((item) => (
                               <div key={item.id} className="group flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-50">
                                 <input type="checkbox" checked={item.is_completed === 1} disabled={!permissions?.can_manage_checklists || busy === `checklist-toggle-${item.id}`} onChange={(event) => toggleChecklistItem(item.id, event.target.checked)} className="h-3.5 w-3.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500 disabled:opacity-60" />
-                                <span className={`min-w-0 flex-1 text-[11px] ${item.is_completed === 1 ? 'text-slate-400 line-through' : 'text-slate-600'}`}>{item.title}</span>
+                                <span className={`min-w-0 flex-1 text-xs ${item.is_completed === 1 ? 'text-slate-400 line-through' : 'text-slate-600'}`}>{item.title}</span>
                                 {permissions?.can_manage_checklists && <button type="button" onClick={() => deleteChecklistItem(item.id)} disabled={busy === `checklist-item-delete-${item.id}`} className="rounded p-0.5 text-slate-300 opacity-0 transition hover:text-rose-600 group-hover:opacity-100 disabled:opacity-50" title="Eliminar paso"><X className="h-3 w-3" /></button>}
                               </div>
                             ))}
                           </div>
                           {permissions?.can_manage_checklists && (
                             <form onSubmit={(event) => addChecklistItem(event, checklist.id)} className="mt-2 flex items-center gap-1.5">
-                              <Input value={checklistDrafts[checklist.id] ?? ''} onChange={(event) => setChecklistDrafts((current) => ({ ...current, [checklist.id]: event.target.value }))} placeholder="Añadir paso…" className="flex-1 px-2.5 py-1.5 text-[11px]" />
-                              <button type="submit" disabled={busy === `checklist-item-${checklist.id}`} className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-[10px] font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60">Añadir</button>
+                              <Input value={checklistDrafts[checklist.id] ?? ''} onChange={(event) => setChecklistDrafts((current) => ({ ...current, [checklist.id]: event.target.value }))} placeholder="Añadir paso…" className="h-8 flex-1 text-xs" />
+                              <button type="submit" disabled={busy === `checklist-item-${checklist.id}`} className="rounded-full bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800 disabled:opacity-60">Añadir</button>
                             </form>
                           )}
                         </section>
@@ -776,23 +777,23 @@ export function TaskDetailModal({
                 {tab === 'attachments' && (
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-                      <span className="text-xs font-semibold text-slate-700">Archivos y enlaces de esta tarea</span>
+                      <span className="text-xs font-medium text-slate-900">Archivos y enlaces de esta tarea</span>
                       <div className="flex items-center gap-1.5">
                         {permissions?.can_manage_files && (
                           <form onSubmit={uploadFile} className="flex items-center gap-1.5">
-                            <input type="file" className="max-w-[150px] text-[10px] text-slate-500 file:mr-1 file:rounded-md file:border-0 file:bg-slate-100 file:px-2 file:py-1 file:text-[10px] file:font-semibold file:text-slate-700" />
-                            <LoadingButton type="submit" pending={busy === 'file-upload'} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-200 disabled:opacity-60"><Upload className="h-3 w-3" /> Subir</LoadingButton>
+                            <input type="file" className="max-w-[150px] text-xs text-slate-500 file:mr-1 file:rounded-md file:border-0 file:bg-slate-100 file:px-2 file:py-1 file:text-[10px] file:font-semibold file:text-slate-700" />
+                            <LoadingButton type="submit" pending={busy === 'file-upload'} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-200 disabled:opacity-60"><Upload className="h-3 w-3" /> Subir</LoadingButton>
                           </form>
                         )}
-                        {permissions?.can_manage_links && <button type="button" onClick={() => setLinkFormOpen((current) => !current)} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-200"><Link2 className="h-3 w-3" /> Enlace</button>}
+                        {permissions?.can_manage_links && <button type="button" onClick={() => setLinkFormOpen((current) => !current)} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-200"><Link2 className="h-3 w-3" /> Enlace</button>}
                       </div>
                     </div>
 
                     {linkFormOpen && permissions?.can_manage_links && (
-                      <form onSubmit={addLink} className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3 sm:grid-cols-2">
-                        <Input value={linkTitle} onChange={(event) => setLinkTitle(event.target.value)} required placeholder="Título del enlace" className="px-2.5 py-1.5 text-xs" />
-                        <Input value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)} required type="url" placeholder="https://…" className="px-2.5 py-1.5 text-xs" />
-                        <div className="flex justify-end sm:col-span-2"><LoadingButton type="submit" pending={busy === 'link'} className="rounded-lg bg-brand-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60">Guardar enlace</LoadingButton></div>
+                      <form onSubmit={addLink} className="grid grid-cols-1 gap-2 rounded-2xl bg-slate-50 p-3 sm:grid-cols-2">
+                        <Input value={linkTitle} onChange={(event) => setLinkTitle(event.target.value)} required placeholder="Título del enlace" className="h-8 text-xs" />
+                        <Input value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)} required type="url" placeholder="https://…" className="h-8 text-xs" />
+                        <div className="flex justify-end sm:col-span-2"><LoadingButton type="submit" pending={busy === 'link'} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-7 px-2.5 text-xs">Guardar enlace</LoadingButton></div>
                       </form>
                     )}
 
@@ -800,12 +801,12 @@ export function TaskDetailModal({
                       <div>
                         <p className="mb-1.5 text-xs font-medium text-slate-500">Archivos</p>
                         <div className="space-y-1.5">
-                          {detail.files.length === 0 && <p className="text-[11px] text-slate-400">Sin archivos.</p>}
+                          {detail.files.length === 0 && <p className="text-xs text-slate-500">Sin archivos.</p>}
                           {detail.files.map((file) => (
-                            <div key={file.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2">
+                            <div key={file.id} className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3 py-2">
                               <div className="min-w-0">
-                                <p className="truncate text-[11px] font-semibold text-slate-700">{file.original_name}</p>
-                                <p className="text-[10px] text-slate-400">{file.file_size} · {file.created_at}</p>
+                                <p className="truncate text-xs font-medium text-slate-900">{file.original_name}</p>
+                                <p className="text-xs text-slate-500">{file.file_size} · {file.created_at}</p>
                               </div>
                               <div className="flex flex-shrink-0 items-center gap-1">
                                 <a href={rootUrl(file.download_url)} className="rounded p-1 text-slate-400 transition hover:text-brand-600" title="Descargar"><ExternalLink className="h-3.5 w-3.5" /></a>
@@ -819,10 +820,10 @@ export function TaskDetailModal({
                       <div>
                         <p className="mb-1.5 text-xs font-medium text-slate-500">Enlaces</p>
                         <div className="space-y-1.5">
-                          {detail.links.length === 0 && <p className="text-[11px] text-slate-400">Sin enlaces.</p>}
+                          {detail.links.length === 0 && <p className="text-xs text-slate-500">Sin enlaces.</p>}
                           {detail.links.map((link) => (
-                            <div key={link.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2">
-                              <a href={link.url} target="_blank" rel="noreferrer" className="min-w-0 truncate text-[11px] font-semibold text-brand-700 hover:underline">{link.title}</a>
+                            <div key={link.id} className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3 py-2">
+                              <a href={link.url} target="_blank" rel="noreferrer" className="min-w-0 truncate text-xs font-semibold text-brand-700 hover:underline">{link.title}</a>
                               {permissions?.can_manage_links && <button type="button" onClick={() => deleteLink(link.id)} disabled={busy === `link-delete-${link.id}`} className="rounded p-1 text-slate-300 transition hover:text-rose-600 disabled:opacity-50" title="Eliminar enlace"><Trash2 className="h-3.5 w-3.5" /></button>}
                             </div>
                           ))}
@@ -834,7 +835,7 @@ export function TaskDetailModal({
               </div>
             )}
 
-            {projectName && <p className="text-[10px] text-slate-400">Proyecto: {projectName}</p>}
+            {projectName && <p className="text-xs text-slate-500">Proyecto: {projectName}</p>}
           </div>
         )}
       </div>

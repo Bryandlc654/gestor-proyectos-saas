@@ -72,7 +72,7 @@ export function AssigneePicker({
         </div>
       )}
       {people.length === 0 ? (
-        <p className="text-xs text-slate-400">No hay miembros en este proyecto.</p>
+        <p className="text-xs text-slate-500">No hay miembros en este proyecto.</p>
       ) : (
         <div role="group" aria-label="Responsables" className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
           {visible.map((person) => {
@@ -85,17 +85,17 @@ export function AssigneePicker({
                 className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border pl-1 pr-3 text-xs font-medium transition focus-within:ring-2 focus-within:ring-brand-500/25 ${active ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'} ${!active && full ? 'cursor-not-allowed opacity-50' : ''}`}
               >
                 <input type="checkbox" className="sr-only" checked={active} disabled={!active && full} onChange={() => toggle(person.id)} />
-                <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold ${active ? 'bg-brand-600 text-white' : tone(person.name)}`}>
+                <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${active ? 'bg-brand-600 text-white' : tone(person.name)}`}>
                   {active ? <Check className="h-3 w-3" /> : initials(person.name)}
                 </span>
                 {person.name}
               </label>
             );
           })}
-          {visible.length === 0 && <p className="py-1 text-xs text-slate-400">Nadie coincide con «{query}».</p>}
+          {visible.length === 0 && <p className="py-1 text-xs text-slate-500">Nadie coincide con «{query}».</p>}
         </div>
       )}
-      <p className="text-[11px] text-slate-400">
+      <p className="text-xs text-slate-500">
         {selected.length === 0
           ? 'Sin asignar'
           : `${selected.length} ${selected.length === 1 ? 'responsable' : 'responsables'} · principal: ${byId.get(selected[0])?.name ?? '—'}`}
@@ -116,9 +116,9 @@ export function AssigneeAvatars({ people, max = 3, size = 'sm', showName = false
     <span className="inline-flex min-w-0 items-center gap-1.5" title={label}>
       <span className="flex shrink-0 -space-x-1.5" aria-label={`Responsables: ${label}`}>
         {shown.map((person) => (
-          <span key={person.id} className={`flex items-center justify-center rounded-full font-bold ring-2 ring-white ${dot} ${tone(person.name)}`}>{initials(person.name)}</span>
+          <span key={person.id} className={`flex items-center justify-center rounded-full font-semibold ring-2 ring-white ${dot} ${tone(person.name)}`}>{initials(person.name)}</span>
         ))}
-        {rest > 0 && <span className={`flex items-center justify-center rounded-full bg-slate-100 font-bold text-slate-600 ring-2 ring-white ${dot}`}>+{rest}</span>}
+        {rest > 0 && <span className={`flex items-center justify-center rounded-full bg-slate-100 font-semibold text-slate-600 ring-2 ring-white ${dot}`}>+{rest}</span>}
       </span>
       {showName && <span className="truncate">{people.length === 1 ? people[0].name : `${people[0].name} +${people.length - 1}`}</span>}
     </span>

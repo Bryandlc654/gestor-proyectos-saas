@@ -176,11 +176,11 @@ export function TaskExtras({ value, onChange, onError }: { value: TaskExtrasValu
           <div
             onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }}
             onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files); }}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 text-center"
+            className="flex flex-col items-center justify-center gap-1 rounded-2xl bg-slate-50 px-4 py-4 text-center"
           >
             <FileUp className="h-5 w-5 text-slate-400" />
             <p className="text-xs text-slate-600">Arrastra archivos aquí o <button type="button" onClick={() => fileInput.current?.click()} className="font-medium text-brand-600 hover:underline">elígelos</button></p>
-            <p className="text-[11px] text-slate-400">Hasta 50 MB por archivo</p>
+            <p className="text-xs text-slate-500">Hasta 50 MB por archivo</p>
           </div>
           {value.files.length > 0 && (
             <ul className="mt-2 divide-y divide-slate-100">
@@ -278,8 +278,8 @@ function ChecklistDraft({ checklist, onChange, onRemove }: { checklist: DraftChe
         </ul>
       )}
       <div className="flex items-center gap-2">
-        <input value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} maxLength={255} placeholder="Añadir un paso y pulsar Enter" aria-label="Nuevo paso" className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 text-xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
-        <button type="button" onClick={add} disabled={draft.trim() === ''} className="h-8 rounded-lg px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-40">Añadir</button>
+        <input value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} maxLength={255} placeholder="Añadir un paso y pulsar Enter" aria-label="Nuevo paso" className="h-8 min-w-0 flex-1 rounded-xl border border-slate-200 px-2.5 text-xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
+        <button type="button" onClick={add} disabled={draft.trim() === ''} className="h-8 rounded-full px-3 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-40">Añadir</button>
       </div>
     </div>
   );
@@ -300,9 +300,9 @@ function LinkDraft({ onAdd, onError }: { onAdd: (link: { title: string; url: str
 
   return (
     <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
-      <input value={title} onChange={(event) => setTitle(event.target.value)} onKeyDown={onKeyDown} maxLength={150} placeholder="Título (opcional)" aria-label="Título del enlace" className="h-8 rounded-lg border border-slate-200 px-2.5 text-xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
-      <input value={url} onChange={(event) => setUrl(event.target.value)} onKeyDown={onKeyDown} inputMode="url" placeholder="https://…" aria-label="URL del enlace" className="h-8 rounded-lg border border-slate-200 px-2.5 text-xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
-      <button type="button" onClick={add} disabled={url.trim() === ''} className="h-8 rounded-lg px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-40">Añadir</button>
+      <input value={title} onChange={(event) => setTitle(event.target.value)} onKeyDown={onKeyDown} maxLength={150} placeholder="Título (opcional)" aria-label="Título del enlace" className="h-8 rounded-xl border border-slate-200 px-2.5 text-xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
+      <input value={url} onChange={(event) => setUrl(event.target.value)} onKeyDown={onKeyDown} inputMode="url" placeholder="https://…" aria-label="URL del enlace" className="h-8 rounded-xl border border-slate-200 px-2.5 text-xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
+      <button type="button" onClick={add} disabled={url.trim() === ''} className="h-8 rounded-full px-3 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-40">Añadir</button>
     </div>
   );
 }
