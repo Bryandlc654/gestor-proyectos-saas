@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Check, Copy, ExternalLink, Eye, EyeOff, History, KeyRound, Lock, Pencil, Plus, Search, ShieldCheck, Trash2, Wand2 } from 'lucide-react';
+import { Check, Copy, ExternalLink, Eye, EyeOff, History, KeyRound, Lock, Pencil, Plus, ShieldCheck, Trash2, Wand2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useConfirm, useToast } from '../../components/feedback';
-import { Badge, Card, EmptyState, ErrorState, Input, Select, Skeleton } from '../../components/ui';
+import { ErrorState, Select, Skeleton } from '../../components/ui';
+import { Callout, CleanButton, CleanCard as Card, CleanInput as Input, IconButton, Pill, SearchField, type PillTone } from '../../components/clean';
 import { apiGet, apiPost } from '../../lib/api';
 import { errorMessage, FieldLabel, ModalActions, ModalShell } from '../projects/project/shared';
 import type { VaultData, VaultEntry, VaultLogEntry, VaultSecret } from '../../types';
@@ -11,10 +12,10 @@ import type { VaultData, VaultEntry, VaultLogEntry, VaultSecret } from '../../ty
 /** Segundos que una contraseña queda visible antes de ocultarse sola. */
 const REVEAL_SECONDS = 30;
 
-const VISIBILITY_BADGE: Record<VaultEntry['visibility'], { label: string; tone: 'slate' | 'amber' | 'indigo' }> = {
+const VISIBILITY_BADGE: Record<VaultEntry['visibility'], { label: string; tone: PillTone }> = {
   team: { label: 'Equipo', tone: 'slate' },
   managers: { label: 'Admins y PM', tone: 'amber' },
-  private: { label: 'Privado', tone: 'indigo' },
+  private: { label: 'Privado', tone: 'violet' },
 };
 
 const LOG_ACTIONS: Record<string, string> = {
@@ -103,37 +104,34 @@ export function VaultPage() {
   const filtering = term !== '' || category !== '' || project !== '';
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900"><Lock className="h-5 w-5 text-brand-600" />Bóveda de accesos</h1>
-          <p className="mt-0.5 text-xs text-slate-500">Usuarios, contraseñas y enlaces de las plataformas de la agencia y sus clientes. Cifrado AES-256 y registro de cada consulta.</p>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Bóveda de accesos</h1>
+          <p className="mt-1 text-sm text-slate-500">Usuarios, contraseñas y enlaces de las plataformas de la agencia y sus clientes. Cifrado AES-256 y registro de cada consulta.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {data.canViewLog && (
-            <button type="button" onClick={() => setShowLog(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><History className="h-3.5 w-3.5" />Registro</button>
+            <CleanButton variant="secondary" icon={<History className="h-4 w-4" />} onClick={() => setShowLog(true)}>Registro</CleanButton>
           )}
-          <button type="button" disabled={!data.configured} onClick={() => setEditing('new')} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-brand-500/25 hover:bg-brand-700 disabled:opacity-60"><Plus className="h-3.5 w-3.5" />Nuevo acceso</button>
+          <CleanButton disabled={!data.configured} onClick={() => setEditing('new')} icon={<Plus className="h-4 w-4" />}>Nuevo acceso</CleanButton>
         </div>
       </div>
 
       {!data.configured && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+        <Callout tone="amber" icon={<Lock className="h-4 w-4" />}>
           La bóveda aún no está activada en el servidor (falta la clave de cifrado <code>VAULT_KEY</code>). Contacta con el administrador técnico.
-        </div>
+        </Callout>
       )}
 
       <Card className="p-3">
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_12rem]">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre, enlace o usuario…" className="pl-8" aria-label="Buscar accesos" />
-          </div>
-          <Select value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Categoría">
+          <SearchField value={search} onChange={setSearch} placeholder="Buscar por nombre, enlace o usuario…" />
+          <Select value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Categoría" className="h-9 rounded-full">
             <option value="">Todas las categorías</option>
             {Object.entries(data.categories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </Select>
-          <Select value={project} onChange={(event) => setProject(event.target.value)} aria-label="Proyecto">
+          <Select value={project} onChange={(event) => setProject(event.target.value)} aria-label="Proyecto" className="h-9 rounded-full">
             <option value="">Todos los proyectos</option>
             <option value="none">Accesos generales (sin proyecto)</option>
             {data.projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -142,10 +140,16 @@ export function VaultPage() {
       </Card>
 
       {data.entries.length === 0 ? (
-        <EmptyState
-          title={filtering ? 'Sin resultados' : 'Tu bóveda está vacía'}
-          description={filtering ? 'Prueba con otra búsqueda o quita los filtros.' : 'Guarda aquí los accesos de hosting, dominios, redes sociales, CMS y demás plataformas para que el equipo deje de compartirlos por chat.'}
-        />
+        <Card>
+          <div className="px-5 py-16 text-center">
+            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Lock className="h-5 w-5" /></span>
+            <p className="mt-3 text-sm font-medium text-slate-900">{filtering ? 'Sin resultados' : 'Tu bóveda está vacía'}</p>
+            <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">{filtering ? 'Prueba con otra búsqueda o quita los filtros.' : 'Guarda aquí los accesos de hosting, dominios, redes sociales, CMS y demás plataformas para que el equipo deje de compartirlos por chat.'}</p>
+            {filtering
+              ? <CleanButton variant="secondary" size="sm" className="mt-4" onClick={() => { setSearch(''); setCategory(''); setProject(''); }}>Quitar filtros</CleanButton>
+              : <CleanButton size="sm" className="mt-4" icon={<Plus className="h-3.5 w-3.5" />} disabled={!data.configured} onClick={() => setEditing('new')}>Nuevo acceso</CleanButton>}
+          </div>
+        </Card>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {data.entries.map((entry) => (
@@ -161,7 +165,7 @@ export function VaultPage() {
           ))}
         </div>
       )}
-      {data.entries.length >= 500 && <p className="text-center text-[11px] text-slate-400">Se muestran los primeros 500 accesos. Usa la búsqueda o los filtros para encontrar el resto.</p>}
+      {data.entries.length >= 500 && <p className="text-center text-xs text-slate-500">Se muestran los primeros 500 accesos. Usa la búsqueda o los filtros para encontrar el resto.</p>}
 
       {editing && <VaultForm data={data} entry={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {showLog && <VaultLogModal onClose={() => setShowLog(false)} />}
@@ -222,22 +226,22 @@ function VaultCard({ entry, categoryLabel, onEdit, onDelete }: { entry: VaultEnt
     <Card className="flex flex-col gap-3 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-slate-100 text-sm font-semibold text-slate-600">{entry.title.slice(0, 1).toUpperCase()}</div>
+          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold text-slate-600">{entry.title.slice(0, 1).toUpperCase()}</div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-900">{entry.title}</p>
-            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+            <p className="truncate text-sm font-medium text-slate-900">{entry.title}</p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
               <span>{categoryLabel}</span>
               {entry.project && (
                 <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: entry.project.color }} />{entry.project.name}</span>
               )}
-              <Badge tone={badge.tone}>{entry.visibility !== 'team' && <ShieldCheck className="h-2.5 w-2.5" />}{badge.label}</Badge>
+              <Pill tone={badge.tone}>{entry.visibility !== 'team' && <ShieldCheck className="h-3 w-3" />}{badge.label}</Pill>
             </div>
           </div>
         </div>
         {entry.canEdit && (
           <div className="flex flex-shrink-0 items-center gap-0.5">
-            <button type="button" onClick={onEdit} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Editar" aria-label={`Editar ${entry.title}`}><Pencil className="h-3.5 w-3.5" /></button>
-            <button type="button" onClick={onDelete} className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Eliminar" aria-label={`Eliminar ${entry.title}`}><Trash2 className="h-3.5 w-3.5" /></button>
+            <IconButton label={`Editar ${entry.title}`} onClick={onEdit}><Pencil className="h-3.5 w-3.5" /></IconButton>
+            <IconButton label={`Eliminar ${entry.title}`} tone="danger" onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></IconButton>
           </div>
         )}
       </div>
@@ -245,38 +249,38 @@ function VaultCard({ entry, categoryLabel, onEdit, onDelete }: { entry: VaultEnt
       <dl className="space-y-1.5 text-xs">
         {entry.url && (
           <div className="flex items-center gap-2">
-            <dt className="w-20 flex-shrink-0 text-slate-400">Enlace</dt>
+            <dt className="w-20 flex-shrink-0 text-slate-500">Enlace</dt>
             <dd className="min-w-0 flex-1"><a href={entry.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1 truncate font-medium text-brand-600 hover:underline"><span className="truncate">{hostOf(entry.url)}</span><ExternalLink className="h-3 w-3 flex-shrink-0" /></a></dd>
           </div>
         )}
         {entry.username && (
           <div className="flex items-center gap-2">
-            <dt className="w-20 flex-shrink-0 text-slate-400">Usuario</dt>
+            <dt className="w-20 flex-shrink-0 text-slate-500">Usuario</dt>
             <dd className="min-w-0 flex-1 truncate font-mono text-slate-700">{entry.username}</dd>
-            <button type="button" onClick={async () => { try { await copyText(entry.username ?? ''); flash('user'); } catch { toast('No se pudo copiar.', 'error'); } }} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Copiar usuario" aria-label="Copiar usuario">
+            <IconButton label="Copiar usuario" onClick={async () => { try { await copyText(entry.username ?? ''); flash('user'); } catch { toast('No se pudo copiar.', 'error'); } }}>
               {copied === 'user' ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-            </button>
+            </IconButton>
           </div>
         )}
         {entry.hasPassword && (
           <div className="flex items-center gap-2">
-            <dt className="w-20 flex-shrink-0 text-slate-400">Contraseña</dt>
-            <dd className={clsx('min-w-0 flex-1 break-all font-mono', secret ? 'text-slate-900' : 'tracking-widest text-slate-400')}>{secret ? secret.password : '••••••••••'}</dd>
-            <button type="button" disabled={loading} onClick={toggleReveal} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50" title={secret ? 'Ocultar' : 'Mostrar'} aria-label={secret ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+            <dt className="w-20 flex-shrink-0 text-slate-500">Contraseña</dt>
+            <dd className={clsx('min-w-0 flex-1 break-all font-mono', secret ? 'text-slate-900' : 'text-slate-400')}>{secret ? secret.password : '••••••••••'}</dd>
+            <IconButton label={secret ? 'Ocultar contraseña' : 'Mostrar contraseña'} disabled={loading} onClick={toggleReveal}>
               {secret ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            </button>
-            <button type="button" disabled={loading} onClick={copyPassword} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50" title="Copiar contraseña" aria-label="Copiar contraseña">
+            </IconButton>
+            <IconButton label="Copiar contraseña" disabled={loading} onClick={copyPassword}>
               {copied === 'password' ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-            </button>
+            </IconButton>
           </div>
         )}
         {secret && secret.notes && (
-          <div className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] whitespace-pre-wrap text-slate-600">{secret.notes}</div>
+          <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs whitespace-pre-wrap text-slate-600">{secret.notes}</div>
         )}
-        {!secret && entry.hasNotes && <p className="text-[11px] text-slate-400">Tiene notas cifradas: se muestran al ver la contraseña.</p>}
+        {!secret && entry.hasNotes && <p className="text-xs text-slate-500">Tiene notas cifradas: se muestran al ver la contraseña.</p>}
       </dl>
 
-      <p className="mt-auto border-t border-slate-100 pt-2 text-[10px] text-slate-400">
+      <p className="mt-auto border-t border-slate-100 pt-2 text-xs text-slate-500">
         {entry.passwordChangedAt ? `Contraseña actualizada el ${formatDateTime(entry.passwordChangedAt)}` : `Creado el ${formatDateTime(entry.createdAt)}`}
         {entry.createdBy ? ` · por ${entry.createdBy}` : ''}
       </p>
@@ -337,7 +341,7 @@ function VaultForm({ data, entry, onClose }: { data: VaultData; entry: VaultEntr
   };
 
   const visibilityOptions = useMemo(() => Object.entries(data.visibilities).filter(([key]) => key !== 'managers' || data.canRestrictToManagers || entry?.visibility === 'managers'), [data, entry]);
-  const fieldClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15';
+  const fieldClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15';
 
   return (
     <ModalShell title={entry ? 'Editar acceso' : 'Nuevo acceso'} subtitle="La contraseña y las notas se guardan cifradas." onClose={onClose} wide>
@@ -349,7 +353,7 @@ function VaultForm({ data, entry, onClose }: { data: VaultData; entry: VaultEntr
           </div>
           <div>
             <FieldLabel>Categoría</FieldLabel>
-            <Select value={categoryValue} onChange={(event) => setCategoryValue(event.target.value)}>
+            <Select value={categoryValue} onChange={(event) => setCategoryValue(event.target.value)} className="h-9 w-full text-sm">
               {Object.entries(data.categories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select>
           </div>
@@ -375,11 +379,11 @@ function VaultForm({ data, entry, onClose }: { data: VaultData; entry: VaultEntr
                 placeholder={loadingSecret ? 'Descifrando…' : ''}
                 className="font-mono"
               />
-              <button type="button" onClick={() => setShowPassword((value) => !value)} className="rounded-xl border border-slate-200 px-2 text-slate-500 hover:bg-slate-50" title={showPassword ? 'Ocultar' : 'Mostrar'} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
-                {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              <button type="button" onClick={() => setShowPassword((value) => !value)} className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25" title={showPassword ? 'Ocultar' : 'Mostrar'} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
-              <button type="button" disabled={loadingSecret} onClick={() => { setPassword(generatePassword()); setShowPassword(true); }} className="rounded-xl border border-slate-200 px-2 text-slate-500 hover:bg-slate-50 disabled:opacity-50" title="Generar contraseña segura" aria-label="Generar contraseña segura">
-                <Wand2 className="h-3.5 w-3.5" />
+              <button type="button" disabled={loadingSecret} onClick={() => { setPassword(generatePassword()); setShowPassword(true); }} className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25" title="Generar contraseña segura" aria-label="Generar contraseña segura">
+                <Wand2 className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -387,7 +391,7 @@ function VaultForm({ data, entry, onClose }: { data: VaultData; entry: VaultEntr
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <FieldLabel>Proyecto (opcional)</FieldLabel>
-            <Select value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+            <Select value={projectId} onChange={(event) => setProjectId(event.target.value)} className="h-9 w-full text-sm">
               <option value="">Acceso general de la agencia</option>
               {data.projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               {entry?.project && !data.projects.some((item) => item.id === entry.project?.id) && <option value={entry.project.id}>{entry.project.name}</option>}
@@ -395,7 +399,7 @@ function VaultForm({ data, entry, onClose }: { data: VaultData; entry: VaultEntr
           </div>
           <div>
             <FieldLabel>Quién puede verlo</FieldLabel>
-            <Select value={visibility} onChange={(event) => setVisibility(event.target.value as VaultEntry['visibility'])} disabled={entry !== null && entry.visibility === 'private' && !entry.isOwn}>
+            <Select value={visibility} onChange={(event) => setVisibility(event.target.value as VaultEntry['visibility'])} disabled={entry !== null && entry.visibility === 'private' && !entry.isOwn} className="h-9 w-full text-sm">
               {visibilityOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select>
           </div>
@@ -405,9 +409,7 @@ function VaultForm({ data, entry, onClose }: { data: VaultData; entry: VaultEntr
           <textarea value={notes} onChange={(event) => setNotes(event.target.value)} disabled={loadingSecret} rows={3} maxLength={20000} placeholder="Códigos de recuperación, PIN, preguntas de seguridad, 2FA…" className={fieldClass} />
         </div>
         <ModalActions onCancel={onClose}>
-          <button type="submit" disabled={save.isPending || loadingSecret} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-brand-700 disabled:opacity-60">
-            <KeyRound className="h-3.5 w-3.5" />{save.isPending ? 'Guardando…' : 'Guardar acceso'}
-          </button>
+          <CleanButton type="submit" disabled={save.isPending || loadingSecret} icon={<KeyRound className="h-4 w-4" />}>{save.isPending ? 'Guardando…' : 'Guardar acceso'}</CleanButton>
         </ModalActions>
       </form>
     </ModalShell>
@@ -422,17 +424,17 @@ function VaultLogModal({ onClose }: { onClose: () => void }) {
       <div className="p-6">
         {query.isLoading && <Skeleton className="h-48" />}
         {query.error && <ErrorState message={errorMessage(query.error, 'No se pudo cargar el registro.')} />}
-        {query.data && query.data.log.length === 0 && <p className="text-center text-xs text-slate-400">Todavía no hay movimientos.</p>}
+        {query.data && query.data.log.length === 0 && <p className="text-center text-xs text-slate-500">Todavía no hay movimientos.</p>}
         {query.data && query.data.log.length > 0 && (
           <ul className="divide-y divide-slate-100">
             {query.data.log.map((item) => (
-              <li key={item.id} className="flex items-start justify-between gap-3 py-2 text-xs">
+              <li key={item.id} className="flex items-start justify-between gap-3 py-2.5 text-xs">
                 <span className="text-slate-700">
-                  <span className="font-semibold text-slate-900">{item.user ?? 'Usuario eliminado'}</span>{' '}
+                  <span className="font-medium text-slate-900">{item.user ?? 'Usuario eliminado'}</span>{' '}
                   {(LOG_ACTIONS[item.action] ?? item.action).toLowerCase()}{' '}
                   <span className="font-medium">«{item.entryTitle}»</span>
                 </span>
-                <span className="flex-shrink-0 text-right text-[10px] text-slate-400">
+                <span className="flex-shrink-0 text-right text-xs text-slate-500">
                   {formatDateTime(item.createdAt, true)}
                   {item.ip && <span className="block">{item.ip}</span>}
                 </span>

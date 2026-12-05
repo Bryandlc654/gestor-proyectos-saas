@@ -6,9 +6,9 @@ import { useNavigate } from 'react-router-dom';
 import { apiGet, apiPost } from '../../lib/api';
 import { formatDate, formatMoney } from '../../lib/format';
 import type { CalendarData, CalendarEvent } from '../../types';
-import { Card, ErrorState, Input, Select, Skeleton } from '../../components/ui';
+import { ErrorState, Select, Skeleton } from '../../components/ui';
 import { LoadingButton, Modal, useConfirm, useDialog, useToast } from '../../components/feedback';
-import { CleanButton, CleanInput, CleanModal } from '../../components/clean';
+import { CleanButton, CleanCard as Card, CleanInput, CleanModal, FieldLabel, IconButton, Pill, cleanButtonClass, type PillTone } from '../../components/clean';
 import { EMPTY_EXTRAS, extrasCount, saveTaskExtras, TaskExtras, type TaskExtrasValue } from '../tasks/TaskExtras';
 
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -65,10 +65,11 @@ function eventIcon(type: string) {
   return type === 'task' ? Calendar : type === 'project' ? FolderKanban : Receipt;
 }
 
+const TYPE_TONES: Record<string, PillTone> = { task: 'brand', project: 'emerald', invoice: 'amber' };
 const CHIP: Record<string, string> = {
-  task: 'bg-brand-50 text-brand-700 border-brand-200/70',
-  project: 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
-  invoice: 'bg-amber-50 text-amber-800 border-amber-200/70',
+  task: 'bg-brand-50 text-brand-700 hover:bg-brand-100',
+  project: 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100',
+  invoice: 'bg-amber-50 text-amber-800 hover:bg-amber-100',
 };
 const DOT: Record<string, string> = { task: 'bg-brand-500', project: 'bg-emerald-500', invoice: 'bg-amber-500' };
 const ICON_CLASS: Record<string, string> = {
@@ -80,13 +81,13 @@ const ICON_CLASS: Record<string, string> = {
 function EventRow({ event, onOpen }: { event: CalendarEvent; onOpen: (event: CalendarEvent) => void }) {
   const Icon = eventIcon(event.type);
   return (
-    <button type="button" onClick={() => onOpen(event)} className="flex w-full items-start gap-3 rounded-xl border border-slate-200/80 p-2.5 text-left transition hover:border-slate-300 hover:bg-slate-50">
-      <span className={`mt-0.5 inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg ${ICON_CLASS[event.type]}`}><Icon className="h-3.5 w-3.5" /></span>
+    <button type="button" onClick={() => onOpen(event)} className="flex w-full items-start gap-3 rounded-2xl px-2 py-2 text-left transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25">
+      <span className={`mt-0.5 inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${ICON_CLASS[event.type]}`}><Icon className="h-4 w-4" /></span>
       <span className="min-w-0 flex-1">
-        <span className={`block truncate text-xs font-semibold ${event.done ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{event.title}</span>
-        <span className="block truncate text-[11px] text-slate-400">{event.subtitle}</span>
+        <span className={`block truncate text-sm font-medium ${event.done ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{event.title}</span>
+        <span className="block truncate text-xs text-slate-500">{event.subtitle}</span>
       </span>
-      <span className={`flex-shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${CHIP[event.type]}`}>{typeLabel(event.type)}</span>
+      <Pill tone={TYPE_TONES[event.type] ?? 'slate'} className="flex-shrink-0">{typeLabel(event.type)}</Pill>
     </button>
   );
 }
@@ -108,23 +109,23 @@ function DayPanel({
   if (date === null) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={`Eventos del ${longDate(date)}`} className="flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4">
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={`Eventos del ${longDate(date)}`} className="flex h-full w-full max-w-md flex-col border-l border-slate-200/70 bg-white shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
             <h2 className="text-base font-semibold capitalize text-slate-900">{longDate(date)}</h2>
-            <p className="mt-0.5 text-[11px] text-slate-400">{events.length} evento{events.length === 1 ? '' : 's'}</p>
+            <p className="mt-0.5 text-xs text-slate-500">{events.length} evento{events.length === 1 ? '' : 's'}</p>
           </div>
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => onCreate(date)} className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-brand-700"><Plus className="h-3.5 w-3.5" /> Tarea</button>
-            <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" aria-label="Cerrar día"><X className="h-5 w-5" /></button>
+            <CleanButton size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => onCreate(date)}>Tarea</CleanButton>
+            <IconButton label="Cerrar día" onClick={onClose}><X className="h-4 w-4" /></IconButton>
           </div>
         </div>
         <div className="flex-1 space-y-2 overflow-y-auto p-4">
           {events.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center">
-              <CalendarX className="mx-auto h-7 w-7 text-slate-300" />
-              <p className="mt-2 text-xs font-semibold text-slate-700">Sin eventos para este día</p>
-              <button type="button" onClick={() => onCreate(date)} className="mt-3 inline-flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-[11px] font-semibold text-white"><Plus className="h-3 w-3" /> Crear tarea</button>
+            <div className="px-4 py-10 text-center">
+              <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><CalendarX className="h-5 w-5" /></span>
+              <p className="mt-3 text-sm font-medium text-slate-900">Sin eventos para este día</p>
+              <CleanButton size="sm" className="mt-4" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => onCreate(date)}>Crear tarea</CleanButton>
             </div>
           )}
           {events.map((event) => <EventRow key={`${event.type}-${event.id}`} event={event} onOpen={onOpenEvent} />)}
@@ -154,35 +155,35 @@ function EventModal({
   if (event === null) return null;
   const Icon = eventIcon(event.type);
   return (
-    <Modal open onClose={onClose} panelClassName="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl">
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4">
-        <div className="flex items-center gap-2.5">
-          <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${ICON_CLASS[event.type]}`}><Icon className="h-4 w-4" /></span>
+    <Modal open onClose={onClose} panelClassName="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xl">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div className="flex items-center gap-3">
+          <span className={`flex h-9 w-9 items-center justify-center rounded-full ${ICON_CLASS[event.type]}`}><Icon className="h-4 w-4" /></span>
           <div>
-            <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${CHIP[event.type]}`}>{typeLabel(event.type)}</span>
-            <p className="mt-1 text-[11px] text-slate-400">{formatDate(event.date)}</p>
+            <Pill tone={TYPE_TONES[event.type] ?? 'slate'}>{typeLabel(event.type)}</Pill>
+            <p className="mt-1 text-xs text-slate-500">{formatDate(event.date)}</p>
           </div>
         </div>
-        <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Cerrar"><X className="h-4 w-4" /></button>
+        <IconButton label="Cerrar" onClick={onClose}><X className="h-4 w-4" /></IconButton>
       </div>
       <div className="space-y-4 p-5">
         <div>
-          <h3 className={`text-sm font-semibold ${event.done ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{event.title}</h3>
+          <h3 className={`text-base font-semibold ${event.done ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{event.title}</h3>
           <p className="mt-1 text-xs text-slate-500">{event.subtitle}</p>
-          {event.amount !== undefined && <p className="mt-1 text-sm font-bold text-slate-900">{formatMoney(event.amount, event.currency ?? 'USD')}</p>}
+          {event.amount !== undefined && <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">{formatMoney(event.amount, event.currency ?? 'USD')}</p>}
         </div>
         {event.type === 'task' && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-            <label className="mb-1.5 block text-[11px] font-medium text-slate-600">Reprogramar tarea</label>
+          <div className="rounded-2xl bg-slate-50 p-3">
+            <FieldLabel>Reprogramar tarea</FieldLabel>
             <div className="flex items-center gap-2">
-              <Input type="date" value={date} onChange={(inputEvent) => setDate(inputEvent.target.value)} className="flex-1 px-2.5 py-1.5 text-xs" />
-              <LoadingButton type="button" pending={rescheduling} onClick={() => onReschedule(date)} className="rounded-lg bg-brand-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60">Guardar</LoadingButton>
+              <CleanInput type="date" value={date} onChange={(inputEvent) => setDate(inputEvent.target.value)} className="flex-1" />
+              <LoadingButton type="button" pending={rescheduling} onClick={() => onReschedule(date)} className={cleanButtonClass('primary', 'sm')}>Guardar</LoadingButton>
             </div>
           </div>
         )}
         <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-          <button type="button" onClick={onClose} className="rounded-xl px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100">Cerrar</button>
-          <button type="button" onClick={() => { onClose(); navigate(eventLink(event)); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-brand-700"><ExternalLink className="h-3.5 w-3.5" /> Abrir</button>
+          <CleanButton variant="ghost" onClick={onClose}>Cerrar</CleanButton>
+          <CleanButton icon={<ExternalLink className="h-3.5 w-3.5" />} onClick={() => { onClose(); navigate(eventLink(event)); }}>Abrir</CleanButton>
         </div>
       </div>
     </Modal>
@@ -202,10 +203,13 @@ function OverdueModal({
 }) {
   if (!open) return null;
   return (
-    <Modal open onClose={onClose} panelClassName="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl">
-      <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4">
-        <div className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-rose-500" /><div><h3 className="text-sm font-semibold text-slate-900">Pendientes vencidos</h3><p className="text-[11px] text-slate-400">{events.length} eventos requieren atención</p></div></div>
-        <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+    <Modal open onClose={onClose} panelClassName="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xl">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-50 text-rose-600"><AlertTriangle className="h-4 w-4" /></span>
+          <div><h3 className="text-sm font-semibold text-slate-900">Pendientes vencidos</h3><p className="text-xs text-slate-500">{events.length} eventos requieren atención</p></div>
+        </div>
+        <IconButton label="Cerrar" onClick={onClose}><X className="h-4 w-4" /></IconButton>
       </div>
       <div className="flex-1 space-y-2 overflow-y-auto p-4">
         {events.map((event) => <EventRow key={`${event.type}-${event.id}`} event={event} onOpen={onOpenEvent} />)}
@@ -277,28 +281,28 @@ function CreateTaskModal({
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-[1fr_1.4fr]">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">Proyecto *</label>
+              <FieldLabel>Proyecto *</FieldLabel>
               <Select name="project_id" required defaultValue={defaultProjectId ?? ''} className="h-9 w-full">
                 <option value="">Selecciona un proyecto…</option>
                 {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
               </Select>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">Título *</label>
+              <FieldLabel>Título *</FieldLabel>
               <CleanInput name="title" required maxLength={200} placeholder="Ej: Revisar entrega con el cliente" data-autofocus />
             </div>
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-700">Descripción</label>
+            <FieldLabel>Descripción</FieldLabel>
             <textarea name="description" rows={3} placeholder="Detalles opcionales…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">Prioridad</label>
+              <FieldLabel>Prioridad</FieldLabel>
               <Select name="priority" defaultValue="media" className="h-9 w-full"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="urgente">Urgente</option></Select>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">Vencimiento</label>
+              <FieldLabel>Vencimiento</FieldLabel>
               <CleanInput name="due_date" type="date" defaultValue={date} />
             </div>
           </div>
@@ -428,7 +432,7 @@ export function CalendarPage() {
         }}
         onDragEnd={() => { setDraggingTaskId(null); setDragOverDate(null); }}
         onClick={(clickEvent) => { clickEvent.stopPropagation(); setSelectedEvent(event); }}
-        className={`block w-full truncate rounded-md border px-1.5 py-1 text-left text-[10px] font-medium leading-tight transition hover:brightness-95 ${event.done ? 'border-slate-200 bg-slate-50 text-slate-400' : CHIP[event.type]}`}
+        className={`block w-full truncate rounded-full px-2 py-1 text-left text-xs font-medium leading-tight transition ${event.done ? 'bg-slate-100 text-slate-400' : CHIP[event.type]}`}
         title={`${event.title} · ${event.subtitle}`}
       >
         <span className={`mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle ${event.done ? 'bg-slate-300' : DOT[event.type]}`} /><span className="align-middle">{event.title}</span>
@@ -450,10 +454,10 @@ export function CalendarPage() {
         className={`min-h-[64px] cursor-pointer border-b border-r border-slate-100 p-1.5 transition sm:min-h-[116px] ${inMonth ? 'bg-white hover:bg-slate-50/60' : 'bg-slate-50/70'} ${isDragTarget ? 'bg-brand-50 ring-2 ring-inset ring-brand-300' : ''}`}
       >
         <div className="mb-1 flex items-center justify-between">
-          <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[11px] font-semibold ${isToday ? 'bg-brand-600 text-white' : inMonth ? 'text-slate-600' : 'text-slate-400'}`}>{Number(date.slice(-2))}</span>
+          <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-semibold tabular-nums ${isToday ? 'bg-brand-600 text-white' : inMonth ? 'text-slate-600' : 'text-slate-400'}`}>{Number(date.slice(-2))}</span>
           <div className="flex items-center gap-1">
-            {dayEvents.length > 3 && <span className="hidden text-[10px] font-medium text-slate-400 sm:inline">+{dayEvents.length - 3}</span>}
-            <button type="button" onClick={(event) => { event.stopPropagation(); setCreateDate(date); }} className="hidden h-5 w-5 items-center justify-center rounded-md text-slate-300 transition hover:bg-white hover:text-brand-600 sm:flex" title="Nueva tarea"><Plus className="h-3 w-3" /></button>
+            {dayEvents.length > 3 && <span className="hidden text-xs font-medium text-slate-500 sm:inline">+{dayEvents.length - 3}</span>}
+            <button type="button" onClick={(event) => { event.stopPropagation(); setCreateDate(date); }} className="hidden h-5 w-5 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 sm:flex" title="Nueva tarea" aria-label="Nueva tarea"><Plus className="h-3 w-3" /></button>
           </div>
         </div>
         <div className="space-y-1">
@@ -467,32 +471,32 @@ export function CalendarPage() {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-base font-semibold tracking-tight text-slate-900 sm:text-lg">Calendario</h1>
-          <p className="text-[11px] text-slate-400">{headerLabel} · {filteredEvents.length} evento{filteredEvents.length === 1 ? '' : 's'}</p>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Calendario</h1>
+          <p className="mt-1 text-sm text-slate-500">{headerLabel} · {filteredEvents.length} evento{filteredEvents.length === 1 ? '' : 's'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-xl bg-slate-100 p-0.5">
+          <div className="inline-flex rounded-full bg-slate-100 p-1">
             {([
               ['month', 'Mes', CalendarDays],
               ['week', 'Semana', CalendarRange],
               ['agenda', 'Agenda', LayoutList],
             ] as const).map(([key, label, Icon]) => (
-              <button key={key} type="button" onClick={() => setView(key)} className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${view === key ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}><Icon className="h-3.5 w-3.5" /><span className="hidden sm:inline">{label}</span></button>
+              <button key={key} type="button" onClick={() => setView(key)} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 ${view === key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}><Icon className="h-3.5 w-3.5" /><span className="hidden sm:inline">{label}</span></button>
             ))}
           </div>
-          <button type="button" onClick={goToday} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"><Calendar className="h-3.5 w-3.5" /> Hoy</button>
+          <CleanButton variant="secondary" size="sm" icon={<Calendar className="h-3.5 w-3.5" />} onClick={goToday}>Hoy</CleanButton>
         </div>
       </div>
 
       <Card className="space-y-3 p-3 sm:p-4">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => shift(-1)} className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900" title={view === 'week' ? 'Semana anterior' : 'Mes anterior'}><ChevronLeft className="h-4 w-4" /></button>
-            <span className="min-w-[120px] text-center text-sm font-semibold text-slate-900">{headerLabel}</span>
-            <button type="button" onClick={() => shift(1)} className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900" title={view === 'week' ? 'Semana siguiente' : 'Mes siguiente'}><ChevronRight className="h-4 w-4" /></button>
+            <IconButton label={view === 'week' ? 'Semana anterior' : 'Mes anterior'} onClick={() => shift(-1)}><ChevronLeft className="h-4 w-4" /></IconButton>
+            <span className="min-w-[120px] text-center text-sm font-semibold tabular-nums text-slate-900">{headerLabel}</span>
+            <IconButton label={view === 'week' ? 'Semana siguiente' : 'Mes siguiente'} onClick={() => shift(1)}><ChevronRight className="h-4 w-4" /></IconButton>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
             {[
@@ -501,32 +505,32 @@ export function CalendarPage() {
               ['projects', 'Proyectos', typeCounts.project],
               ['invoices', 'Cobros', typeCounts.invoice],
             ].map(([key, label, count]) => (
-              <button key={String(key)} type="button" onClick={() => setType(String(key))} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${type === key ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'}`}>
-                {label}<span className={`rounded-full px-1 text-[10px] font-bold ${type === key ? 'bg-white/80 text-brand-700' : 'bg-slate-100 text-slate-500'}`}>{count}</span>
+              <button key={String(key)} type="button" onClick={() => setType(String(key))} className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 ${type === key ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
+                {label}<span className={`rounded-full px-1.5 py-px text-xs tabular-nums ${type === key ? 'bg-white/80 text-brand-700' : 'bg-slate-100 text-slate-500'}`}>{count}</span>
               </button>
             ))}
-            <button type="button" onClick={() => setMine((current) => !current)} className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${mine ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'}`}>Mis tareas</button>
-            <button type="button" onClick={() => setShowDone((current) => !current)} className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${showDone ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'}`}>{showDone ? 'Ocultar completadas' : 'Completadas'}</button>
-            <button type="button" onClick={() => setShowFilters((current) => !current)} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${showFilters || projectId !== '' ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'}`}><Filter className="h-3 w-3" /><span className="hidden sm:inline">Filtros</span>{projectId !== '' && <span className="h-1.5 w-1.5 rounded-full bg-brand-600" />}</button>
-            {filtersActive && <button type="button" onClick={() => { setProjectId(''); setMine(false); setShowDone(false); setType('all'); }} className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" title="Limpiar filtros"><X className="h-3.5 w-3.5" /></button>}
+            <button type="button" onClick={() => setMine((current) => !current)} className={`rounded-full px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 ${mine ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>Mis tareas</button>
+            <button type="button" onClick={() => setShowDone((current) => !current)} className={`rounded-full px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 ${showDone ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>{showDone ? 'Ocultar completadas' : 'Completadas'}</button>
+            <button type="button" onClick={() => setShowFilters((current) => !current)} className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 ${showFilters || projectId !== '' ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}><Filter className="h-3 w-3" /><span className="hidden sm:inline">Filtros</span>{projectId !== '' && <span className="h-1.5 w-1.5 rounded-full bg-brand-600" />}</button>
+            {filtersActive && <IconButton label="Limpiar filtros" onClick={() => { setProjectId(''); setMine(false); setShowDone(false); setType('all'); }}><X className="h-3.5 w-3.5" /></IconButton>}
           </div>
         </div>
         {showFilters && (
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-            <Select value={projectId} onChange={(event) => setProjectId(event.target.value)} className="max-w-[240px] px-3 py-1.5 text-xs"><option value="">Todos los proyectos</option>{data?.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</Select>
-            <span className="text-[11px] text-slate-400">Los cobros muestran solo facturas pendientes.</span>
+            <Select value={projectId} onChange={(event) => setProjectId(event.target.value)} className="h-9 max-w-[240px] rounded-full"><option value="">Todos los proyectos</option>{data?.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</Select>
+            <span className="text-xs text-slate-500">Los cobros muestran solo facturas pendientes.</span>
           </div>
         )}
       </Card>
 
       {(overdueTaskCount > 0 || overdueInvoiceCount > 0 || overdueProjectCount > 0) && (
-        <button type="button" onClick={() => setOverdueOpen(true)} className="flex w-full flex-wrap items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-left text-xs text-rose-800 transition hover:bg-rose-100">
+        <button type="button" onClick={() => setOverdueOpen(true)} className="flex w-full flex-wrap items-center gap-2 rounded-2xl bg-rose-50 px-4 py-3 text-left text-xs text-rose-800 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/25">
           <AlertTriangle className="h-4 w-4 flex-shrink-0 text-rose-600" />
           <span className="font-semibold">Pendientes vencidos:</span>
           {overdueTaskCount > 0 && <span>{overdueTaskCount} tarea{overdueTaskCount === 1 ? '' : 's'}</span>}
           {overdueInvoiceCount > 0 && <span>· {overdueInvoiceCount} cobro{overdueInvoiceCount === 1 ? '' : 's'}</span>}
           {overdueProjectCount > 0 && <span>· {overdueProjectCount} proyecto{overdueProjectCount === 1 ? '' : 's'}</span>}
-          <span className="ml-auto font-semibold underline underline-offset-2">Ver</span>
+          <span className="ml-auto font-medium">Ver</span>
         </button>
       )}
 
@@ -538,7 +542,7 @@ export function CalendarPage() {
         <>
           {view === 'month' && (
             <Card className="overflow-hidden">
-              <div className="grid grid-cols-7 border-b border-slate-200/70 bg-slate-50/80">{WEEKDAYS.map((weekday) => <div key={weekday} className="px-2 py-2 text-center text-[9px] font-semibold uppercase tracking-wide text-slate-400 sm:py-2.5 sm:text-[10px]">{weekday}</div>)}</div>
+              <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/60">{WEEKDAYS.map((weekday) => <div key={weekday} className="px-2 py-2 text-center text-xs font-medium text-slate-500 sm:py-2.5">{weekday}</div>)}</div>
               <div className="grid grid-cols-7">{days.map((date) => dayCell(date, date.startsWith(data.month)))}</div>
             </Card>
           )}
@@ -552,13 +556,13 @@ export function CalendarPage() {
                   return (
                     <div key={date} onDragOver={(event) => { if (draggingTaskId === null) return; event.preventDefault(); setDragOverDate(date); }} onDragLeave={() => setDragOverDate((current) => current === date ? null : current)} onDrop={(event) => { event.preventDefault(); onDropDate(date); }} className={`min-h-[360px] border-r border-slate-100 last:border-r-0 ${dragOverDate === date && draggingTaskId !== null ? 'bg-brand-50' : ''}`}>
                       <button type="button" onClick={() => setSelectedDate(date)} className={`flex w-full flex-col items-center border-b border-slate-100 px-1 py-2 transition hover:bg-slate-50 ${isToday ? 'bg-brand-50/60' : ''}`}>
-                        <span className="text-[9px] font-semibold uppercase text-slate-400">{WEEKDAYS[(new Date(`${date}T00:00:00`).getDay() + 6) % 7]}</span>
-                        <span className={`mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${isToday ? 'bg-brand-600 text-white' : 'text-slate-700'}`}>{Number(date.slice(-2))}</span>
+                        <span className="text-xs font-medium text-slate-500">{WEEKDAYS[(new Date(`${date}T00:00:00`).getDay() + 6) % 7]}</span>
+                        <span className={`mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${isToday ? 'bg-brand-600 text-white' : 'text-slate-700'}`}>{Number(date.slice(-2))}</span>
                       </button>
                       <div className="space-y-1 p-1.5">
-                        {dayEvents.length === 0 && <p className="py-6 text-center text-[10px] text-slate-300">Sin eventos</p>}
+                        {dayEvents.length === 0 && <p className="py-6 text-center text-xs text-slate-400">Sin eventos</p>}
                         {dayEvents.map(eventChip)}
-                        <button type="button" onClick={() => setCreateDate(date)} className="flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-slate-200 py-1 text-[10px] font-medium text-slate-400 transition hover:border-brand-300 hover:text-brand-600"><Plus className="h-3 w-3" /> Tarea</button>
+                        <button type="button" onClick={() => setCreateDate(date)} className="flex w-full items-center justify-center gap-1 rounded-full border border-dashed border-slate-200 py-1 text-xs font-medium text-slate-500 transition hover:border-brand-300 hover:text-brand-600"><Plus className="h-3 w-3" /> Tarea</button>
                       </div>
                     </div>
                   );
@@ -569,14 +573,14 @@ export function CalendarPage() {
 
           {view === 'agenda' && (
             <div className="space-y-3">
-              <div className="grid grid-cols-7 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 md:hidden">
+              <div className="grid grid-cols-7 gap-1 rounded-2xl border border-slate-200/70 bg-white p-1.5 shadow-2xs md:hidden">
                 {weekStrip.map((date) => {
                   const count = (eventsByDate[date] ?? []).length;
                   const active = date === data.today;
                   return (
-                    <button key={date} type="button" onClick={() => setSelectedDate(date)} className={`flex flex-col items-center rounded-xl px-1 py-2 text-[10px] font-semibold transition ${active ? 'bg-brand-600 text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
-                      <span className="uppercase">{WEEKDAYS[(new Date(`${date}T00:00:00`).getDay() + 6) % 7]}</span>
-                      <span className="mt-0.5 text-sm font-bold">{Number(date.slice(-2))}</span>
+                    <button key={date} type="button" onClick={() => setSelectedDate(date)} className={`flex flex-col items-center rounded-full px-1 py-2 text-xs font-medium transition ${active ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
+                      <span>{WEEKDAYS[(new Date(`${date}T00:00:00`).getDay() + 6) % 7]}</span>
+                      <span className="mt-0.5 text-sm font-semibold tabular-nums">{Number(date.slice(-2))}</span>
                       <span className={`mt-0.5 h-1.5 w-1.5 rounded-full ${count > 0 ? (active ? 'bg-white' : 'bg-brand-500') : 'bg-transparent'}`} />
                     </button>
                   );
@@ -585,18 +589,18 @@ export function CalendarPage() {
 
               <Card className="overflow-hidden">
                 <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
-                  <div><h2 className="text-sm font-semibold text-slate-800">Agenda de {monthLabel(month)}</h2><p className="mt-0.5 text-[11px] text-slate-400">Tareas, proyectos y cobros ordenados por fecha.</p></div>
-                  <span className="text-[11px] text-slate-400">{filteredEvents.length} en total</span>
+                  <div><h2 className="text-sm font-semibold text-slate-900">Agenda de {monthLabel(month)}</h2><p className="mt-0.5 text-xs text-slate-500">Tareas, proyectos y cobros ordenados por fecha.</p></div>
+                  <span className="text-xs tabular-nums text-slate-500">{filteredEvents.length} en total</span>
                 </div>
                 {agenda.length === 0 ? (
-                  <div className="p-12 text-center"><div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><CalendarX className="h-6 w-6" /></div><h3 className="text-sm font-semibold text-slate-800">Sin eventos este mes</h3><p className="mt-1 text-xs text-slate-500">Cambia de mes o ajusta los filtros para ver otras fechas.</p></div>
+                  <div className="p-12 text-center"><div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500"><CalendarX className="h-6 w-6" /></div><h3 className="text-sm font-semibold text-slate-900">Sin eventos este mes</h3><p className="mt-1 text-xs text-slate-500">Cambia de mes o ajusta los filtros para ver otras fechas.</p></div>
                 ) : (
                   <div className="divide-y divide-slate-100">
                     {agenda.map(([date, dayEvents]) => (
                       <div key={date} className="p-4 sm:px-5">
                         <div className="mb-2 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2"><span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-600">{Number(date.slice(-2))}</span><p className="text-xs font-semibold capitalize text-slate-700">{longDate(date)}</p></div>
-                          <button type="button" onClick={() => setCreateDate(date)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-slate-400 transition hover:bg-brand-50 hover:text-brand-600"><Plus className="h-3 w-3" /> Tarea</button>
+                          <div className="flex items-center gap-2"><span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold tabular-nums text-slate-600">{Number(date.slice(-2))}</span><p className="text-xs font-medium capitalize text-slate-700">{longDate(date)}</p></div>
+                          <CleanButton variant="ghost" size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setCreateDate(date)}>Tarea</CleanButton>
                         </div>
                         <div className="space-y-2">{dayEvents.map((event) => <EventRow key={`${event.type}-${event.id}`} event={event} onOpen={setSelectedEvent} />)}</div>
                       </div>

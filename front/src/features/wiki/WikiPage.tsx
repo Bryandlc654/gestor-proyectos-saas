@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, BookOpen, ChevronRight, FilePlus2, History, LayoutTemplate, Lock, Pencil, Pin, PinOff, Search, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, ChevronRight, FilePlus2, History, LayoutTemplate, Lock, Pencil, Pin, PinOff, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useConfirm, useToast } from '../../components/feedback';
-import { Card, EmptyState, ErrorState, Input, Select, Skeleton } from '../../components/ui';
+import { ErrorState, Select, Skeleton } from '../../components/ui';
+import { CleanButton, CleanCard as Card, IconButton, SearchField } from '../../components/clean';
 import { useBootstrap } from '../auth/BootstrapProvider';
 import { RichEditor } from '../../components/editor/LazyRichEditor';
 import { Backlinks, RichContent } from '../../components/editor/RichContent';
@@ -66,35 +67,32 @@ export function WikiPage() {
   const startNew = (parentId: number | null) => { setNewParent(parentId); setPicking(true); };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900"><BookOpen className="h-5 w-5 text-brand-600" />Wiki interna</h1>
-          <p className="mt-0.5 text-xs text-slate-500">Procesos, guías y checklists del equipo. Los clientes no tienen acceso.</p>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Wiki interna</h1>
+          <p className="mt-1 text-sm text-slate-500">Procesos, guías y checklists del equipo. Los clientes no tienen acceso.</p>
         </div>
-        <button type="button" onClick={() => startNew(null)} className="inline-flex items-center gap-1.5 self-start rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-brand-500/25 hover:bg-brand-700"><FilePlus2 className="h-3.5 w-3.5" />Nueva página</button>
+        <CleanButton onClick={() => startNew(null)} icon={<FilePlus2 className="h-4 w-4" />}>Nueva página</CleanButton>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Card className="h-fit p-3 lg:sticky lg:top-4">
-          <div className="relative mb-2">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar en la wiki" className="!pl-8" aria-label="Buscar en la wiki" />
-          </div>
+          <SearchField value={search} onChange={setSearch} placeholder="Buscar en la wiki" className="mb-2" />
           {search.trim().length >= 2 ? (
             <ul className="space-y-1">
               {(searchQuery.data?.results ?? []).map((result) => (
                 <li key={result.id}>
                   <Link to={`/wiki/${result.id}`} onClick={() => { setSearch(''); setEditing(null); }} className="block rounded-lg px-2 py-1.5 hover:bg-slate-50">
                     <p className="truncate text-xs font-medium text-slate-800">{result.title}</p>
-                    <p className="line-clamp-2 text-[11px] text-slate-400">{result.snippet}</p>
+                    <p className="line-clamp-2 text-xs text-slate-500">{result.snippet}</p>
                   </Link>
                 </li>
               ))}
-              {searchQuery.data && searchQuery.data.results.length === 0 && <li className="px-2 py-3 text-[11px] text-slate-400">Sin resultados.</li>}
+              {searchQuery.data && searchQuery.data.results.length === 0 && <li className="px-2 py-3 text-xs text-slate-500">Sin resultados.</li>}
             </ul>
           ) : pages.length === 0 ? (
-            <p className="px-2 py-3 text-[11px] text-slate-400">Aún no hay páginas.</p>
+            <p className="px-2 py-3 text-xs text-slate-500">Aún no hay páginas.</p>
           ) : (
             <TreeList pages={pages} parentId={null} selectedId={selectedId} depth={0} onSelect={() => setEditing(null)} />
           )}
@@ -104,16 +102,17 @@ export function WikiPage() {
           {editing === 'new' ? (
             <WikiEditor key={`new-${draft.title}-${draft.html.length}`} pages={pages} canManage={canManage} page={null} draft={draft} defaultParent={newParent} onDone={(id) => { setEditing(null); if (id) navigate(`/wiki/${id}`); }} />
           ) : pages.length === 0 ? (
-            <EmptyState
-              title="Empieza la wiki de tu agencia"
-              description="Documenta cómo trabajáis para que nadie dependa de preguntar: onboarding, checklists, guías de marca…"
-              action={(
-                <div className="flex flex-wrap justify-center gap-2">
-                  {canManage && <button type="button" disabled={seed.isPending} onClick={() => seed.mutate()} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"><Sparkles className="h-3.5 w-3.5" />Crear páginas de ejemplo</button>}
-                  <button type="button" onClick={() => startNew(null)} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700">Página en blanco</button>
+            <Card>
+              <div className="px-5 py-16 text-center">
+                <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><BookOpen className="h-5 w-5" /></span>
+                <p className="mt-3 text-sm font-medium text-slate-900">Empieza la wiki de tu agencia</p>
+                <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">Documenta cómo trabajáis para que nadie dependa de preguntar: onboarding, checklists, guías de marca…</p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <CleanButton variant="secondary" size="sm" onClick={() => startNew(null)}>Página en blanco</CleanButton>
+                  {canManage && <CleanButton size="sm" disabled={seed.isPending} onClick={() => seed.mutate()} icon={<Sparkles className="h-3.5 w-3.5" />}>Crear páginas de ejemplo</CleanButton>}
                 </div>
-              )}
-            />
+              </div>
+            </Card>
           ) : selectedId ? (
             <PageView key={selectedId} id={selectedId} pages={pages} canManage={canManage} editing={editing === 'edit'} setEditing={(value) => setEditing(value ? 'edit' : null)} onAddChild={() => startNew(selectedId)} />
           ) : null}
@@ -173,7 +172,7 @@ function PageView({ id, pages, canManage, editing, setEditing, onAddChild }: { i
 
   return (
     <Card className="p-5 sm:p-7">
-      <nav className="mb-3 flex flex-wrap items-center gap-1 text-[11px] text-slate-400" aria-label="Ruta">
+      <nav className="mb-3 flex flex-wrap items-center gap-1 text-xs text-slate-500" aria-label="Ruta">
         {breadcrumbs(pages, page.id).map((crumb, index, list) => (
           <span key={crumb.id} className="inline-flex items-center gap-1">
             {index > 0 && <ChevronRight className="h-3 w-3" />}
@@ -184,29 +183,29 @@ function PageView({ id, pages, canManage, editing, setEditing, onAddChild }: { i
       <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-slate-900">{page.title}{page.visibility === 'managers' && <Lock className="h-4 w-4 text-slate-400" aria-label="Solo administradores y PM" />}</h2>
-          <p className="mt-1 text-[11px] text-slate-400">Actualizada {formatDateTime(page.updatedAt)}{page.updatedBy ? ` por ${page.updatedBy}` : ''} · versión {page.revision}</p>
+          <p className="mt-1 text-xs text-slate-500">Actualizada {formatDateTime(page.updatedAt)}{page.updatedBy ? ` por ${page.updatedBy}` : ''} · versión {page.revision}</p>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-700"><Pencil className="h-3 w-3" />Editar</button>
-          <button type="button" onClick={onAddChild} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50"><FilePlus2 className="h-3 w-3" />Subpágina</button>
-          <button type="button" onClick={() => setShowHistory(true)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50"><History className="h-3 w-3" />Historial</button>
-          {canManage && page.html.trim() !== '' && <button type="button" onClick={() => setSavingTemplate(true)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50" title="Usar esta página como plantilla para otras"><LayoutTemplate className="h-3 w-3" />Plantilla</button>}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <CleanButton size="sm" onClick={() => setEditing(true)} icon={<Pencil className="h-3.5 w-3.5" />}>Editar</CleanButton>
+          <CleanButton variant="secondary" size="sm" onClick={onAddChild} icon={<FilePlus2 className="h-3.5 w-3.5" />}>Subpágina</CleanButton>
+          <CleanButton variant="secondary" size="sm" onClick={() => setShowHistory(true)} icon={<History className="h-3.5 w-3.5" />}>Historial</CleanButton>
+          {canManage && page.html.trim() !== '' && <CleanButton variant="secondary" size="sm" onClick={() => setSavingTemplate(true)} icon={<LayoutTemplate className="h-3.5 w-3.5" />} title="Usar esta página como plantilla para otras">Plantilla</CleanButton>}
           {canManage && (
             <>
-              <button type="button" onClick={() => action.mutate({ action: 'pin', pinned: page.pinned ? 0 : 1 })} className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50" title={page.pinned ? 'Desfijar' : 'Fijar arriba'}>{page.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}</button>
-              <button type="button" onClick={() => action.mutate({ action: 'move', direction: 'up' })} className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50" title="Subir en el índice"><ArrowUp className="h-3.5 w-3.5" /></button>
-              <button type="button" onClick={() => action.mutate({ action: 'move', direction: 'down' })} className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50" title="Bajar en el índice"><ArrowDown className="h-3.5 w-3.5" /></button>
+              <IconButton label={page.pinned ? 'Desfijar' : 'Fijar arriba'} onClick={() => action.mutate({ action: 'pin', pinned: page.pinned ? 0 : 1 })}>{page.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}</IconButton>
+              <IconButton label="Subir en el índice" onClick={() => action.mutate({ action: 'move', direction: 'up' })}><ArrowUp className="h-3.5 w-3.5" /></IconButton>
+              <IconButton label="Bajar en el índice" onClick={() => action.mutate({ action: 'move', direction: 'down' })}><ArrowDown className="h-3.5 w-3.5" /></IconButton>
             </>
           )}
-          {canDelete && <button type="button" onClick={() => void remove()} className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50" title="Eliminar"><Trash2 className="h-3.5 w-3.5" /></button>}
+          {canDelete && <IconButton label="Eliminar" tone="danger" onClick={() => void remove()}><Trash2 className="h-3.5 w-3.5" /></IconButton>}
         </div>
       </div>
       {page.html.trim() === ''
-        ? <p className="py-10 text-center text-xs text-slate-400">Esta página está vacía. Pulsa Editar para escribir.</p>
+        ? <p className="py-10 text-center text-xs text-slate-500">Esta página está vacía. Pulsa Editar para escribir.</p>
         : <RichContent html={page.html} className="mt-5" />}
       {childrenOf(pages, page.id).length > 0 && (
         <div className="mt-8 border-t border-slate-100 pt-4">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Subpáginas</p>
+          <p className="mb-2 text-xs font-semibold text-slate-500">Subpáginas</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {childrenOf(pages, page.id).map((child) => <Link key={child.id} to={`/wiki/${child.id}`} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:border-brand-300 hover:text-brand-700">{child.title}</Link>)}
           </div>
@@ -235,16 +234,16 @@ function HistoryModal({ page, onClose }: { page: WikiPageData; onClose: () => vo
     <ModalShell title="Historial de versiones" subtitle={page.title} onClose={onClose} wide>
       <div className="p-4">
         {query.isLoading && <Skeleton className="h-40" />}
-        {query.data && query.data.revisions.length === 0 && <p className="py-8 text-center text-xs text-slate-400">Todavía no hay versiones anteriores.</p>}
+        {query.data && query.data.revisions.length === 0 && <p className="py-8 text-center text-xs text-slate-500">Todavía no hay versiones anteriores.</p>}
         <ul className="space-y-2">
           {query.data?.revisions.map((revision) => (
-            <li key={revision.id} className="rounded-xl border border-slate-200">
+            <li key={revision.id} className="rounded-2xl border border-slate-200/70">
               <div className="flex items-center gap-2 px-3 py-2">
                 <button type="button" onClick={() => setOpenId(openId === revision.id ? null : revision.id)} className="min-w-0 flex-1 text-left">
                   <p className="truncate text-xs font-medium text-slate-800">Versión {revision.revision} · {revision.title}</p>
-                  <p className="text-[11px] text-slate-400">{formatDateTime(revision.createdAt)}{revision.user ? ` · ${revision.user}` : ''}</p>
+                  <p className="text-xs text-slate-500">{formatDateTime(revision.createdAt)}{revision.user ? ` · ${revision.user}` : ''}</p>
                 </button>
-                <button type="button" disabled={restore.isPending} onClick={async () => { if (await confirm({ title: `Restaurar la versión ${revision.revision}`, description: 'La versión actual se guardará en el historial, así que podrás volver a ella.', confirmLabel: 'Restaurar' })) restore.mutate(revision.id); }} className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50">Restaurar</button>
+                <CleanButton variant="secondary" size="sm" disabled={restore.isPending} onClick={async () => { if (await confirm({ title: `Restaurar la versión ${revision.revision}`, description: 'La versión actual se guardará en el historial, así que podrás volver a ella.', confirmLabel: 'Restaurar' })) restore.mutate(revision.id); }}>Restaurar</CleanButton>
               </div>
               {openId === revision.id && <RichContent html={revision.html} className="border-t border-slate-100 px-4 py-3" />}
             </li>
@@ -301,21 +300,21 @@ function WikiEditor({ pages, canManage, page, draft, defaultParent, onDone }: { 
       <form onSubmit={submit} className="space-y-4">
         <input required maxLength={180} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Título de la página" aria-label="Título" className="w-full border-0 bg-transparent px-0 text-2xl font-semibold tracking-tight text-slate-900 placeholder:text-slate-300 focus:outline-none" />
         <div className="grid gap-3 sm:grid-cols-2">
-          <Select value={parentId} onChange={(e) => setParentId(Number(e.target.value))} aria-label="Página superior">
+          <Select value={parentId} onChange={(e) => setParentId(Number(e.target.value))} aria-label="Página superior" className="h-9 w-full text-sm">
             <option value={0}>Sin página superior (raíz)</option>
             {pages.filter((item) => !blocked.has(item.id)).map((item) => <option key={item.id} value={item.id}>{breadcrumbs(pages, item.id).map((crumb) => crumb.title).join(' › ')}</option>)}
           </Select>
-          <Select value={visibility} onChange={(e) => setVisibility(e.target.value as 'team' | 'managers')} disabled={!canManage} aria-label="Visibilidad">
+          <Select value={visibility} onChange={(e) => setVisibility(e.target.value as 'team' | 'managers')} disabled={!canManage} aria-label="Visibilidad" className="h-9 w-full text-sm">
             <option value="team">Visible para todo el equipo</option>
             <option value="managers">Solo administradores y PM</option>
           </Select>
         </div>
         <RichEditor initialHtml={initialHtml} onChange={setContent} onSave={() => submit()} />
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] text-slate-400">Ctrl+S para guardar · "/" bloques · "@" menciones</span>
+          <span className="text-xs text-slate-500">Ctrl+S para guardar · "/" bloques · "@" menciones</span>
           <div className="flex gap-2">
-            <button type="button" onClick={() => onDone()} className="rounded-xl px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>
-            <button type="submit" disabled={save.isPending} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-60">{save.isPending ? 'Guardando…' : 'Guardar'}</button>
+            <CleanButton variant="ghost" onClick={() => onDone()}>Cancelar</CleanButton>
+            <CleanButton type="submit" disabled={save.isPending}>{save.isPending ? 'Guardando…' : 'Guardar'}</CleanButton>
           </div>
         </div>
       </form>

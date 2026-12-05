@@ -2,17 +2,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Frown, Meh, Send, Settings2, Smile, Trash2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useConfirm, useToast } from '../../components/feedback';
-import { Card, ErrorState, Input, Select, Skeleton } from '../../components/ui';
+import { ErrorState, Select, Skeleton } from '../../components/ui';
+import { CheckRow, CleanButton, CleanCard as Card, CleanInput as Input, IconButton, Pill, Segmented, type PillTone } from '../../components/clean';
 import { useBootstrap } from '../auth/BootstrapProvider';
 import { apiGet, apiPost } from '../../lib/api';
 import type { NpsData, NpsSurvey } from '../../types';
 import { errorMessage, FieldLabel, formatDateTime, ModalActions, ModalShell } from '../projects/project/shared';
 
-const CATEGORY = {
-  promoter: { label: 'Promotor', className: 'bg-emerald-50 text-emerald-700 ring-emerald-200/70', bar: 'bg-emerald-500' },
-  passive: { label: 'Pasivo', className: 'bg-amber-50 text-amber-700 ring-amber-200/70', bar: 'bg-amber-400' },
-  detractor: { label: 'Detractor', className: 'bg-rose-50 text-rose-700 ring-rose-200/70', bar: 'bg-rose-500' },
-} as const;
+const CATEGORY: Record<string, { label: string; className: string; bar: string; tone: PillTone }> = {
+  promoter: { label: 'Promotor', className: 'bg-emerald-50 text-emerald-700', bar: 'bg-emerald-500', tone: 'emerald' },
+  passive: { label: 'Pasivo', className: 'bg-amber-50 text-amber-700', bar: 'bg-amber-400', tone: 'amber' },
+  detractor: { label: 'Detractor', className: 'bg-rose-50 text-rose-700', bar: 'bg-rose-500', tone: 'rose' },
+};
 
 const FILTERS = [
   { value: 'answered', label: 'Respondidas' },
@@ -63,73 +64,80 @@ export function NpsPage() {
   const maxResponses = Math.max(1, ...data.trend.map((month) => month.responses));
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900"><Smile className="h-5 w-5 text-brand-600" />Satisfacción de clientes (NPS)</h1>
-          <p className="mt-0.5 text-xs text-slate-500">{data.settings.autoOnComplete ? 'Se envía una encuesta a los clientes cuando un proyecto pasa a "Completado".' : 'El envío automático al completar proyectos está desactivado.'}</p>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Satisfacción de clientes (NPS)</h1>
+          <p className="mt-1 text-sm text-slate-500">{data.settings.autoOnComplete ? 'Se envía una encuesta a los clientes cuando un proyecto pasa a "Completado".' : 'El envío automático al completar proyectos está desactivado.'}</p>
         </div>
-        <div className="flex gap-2 self-start">
-          {bootstrap.user.role === 'admin' && <button type="button" onClick={() => setModal('settings')} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Settings2 className="h-3.5 w-3.5" />Ajustes</button>}
-          <button type="button" onClick={() => setModal('send')} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-brand-500/25 hover:bg-brand-700"><Send className="h-3.5 w-3.5" />Enviar encuesta</button>
+        <div className="flex flex-wrap items-center gap-2">
+          {bootstrap.user.role === 'admin' && <CleanButton variant="secondary" icon={<Settings2 className="h-4 w-4" />} onClick={() => setModal('settings')}>Ajustes</CleanButton>}
+          <CleanButton icon={<Send className="h-4 w-4" />} onClick={() => setModal('send')}>Enviar encuesta</CleanButton>
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="p-4">
-          <p className="text-[11px] font-medium text-slate-500">NPS · últimos 12 meses</p>
-          <p className={`mt-1 text-3xl font-semibold tabular-nums ${npsTone(summary.nps)}`}>{summary.nps === null ? '—' : summary.nps > 0 ? `+${summary.nps}` : summary.nps}</p>
-          <p className="text-[11px] text-slate-400">De −100 a +100 · {summary.responses} respuestas</p>
+          <p className="text-xs font-medium text-slate-500">NPS · últimos 12 meses</p>
+          <p className={`mt-1 text-xl font-semibold tabular-nums tracking-tight ${npsTone(summary.nps)}`}>{summary.nps === null ? '—' : summary.nps > 0 ? `+${summary.nps}` : summary.nps}</p>
+          <p className="mt-0.5 text-xs text-slate-500">De −100 a +100 · {summary.responses} respuestas</p>
         </Card>
         <Card className="p-4 xl:col-span-2">
-          <p className="mb-2 text-[11px] font-medium text-slate-500">Distribución</p>
-          {summary.responses === 0 ? <p className="py-3 text-xs text-slate-400">Aún no hay respuestas.</p> : (
+          <p className="text-xs font-medium text-slate-500">Distribución</p>
+          {summary.responses === 0 ? <p className="py-3 text-xs text-slate-500">Aún no hay respuestas.</p> : (
             <>
-              <div className="flex h-3 overflow-hidden rounded-full bg-slate-100">
+              <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-slate-100">
                 {(['promoter', 'passive', 'detractor'] as const).map((key) => {
                   const count = key === 'promoter' ? summary.promoters : key === 'passive' ? summary.passives : summary.detractors;
                   return count > 0 ? <div key={key} className={CATEGORY[key].bar} style={{ width: `${(count / summary.responses) * 100}%` }} title={`${CATEGORY[key].label}: ${count}`} /> : null;
                 })}
               </div>
-              <div className="mt-2.5 flex flex-wrap gap-4 text-[11px] text-slate-600">
-                <span className="inline-flex items-center gap-1"><Smile className="h-3.5 w-3.5 text-emerald-500" />Promotores (9-10): <b>{summary.promoters}</b></span>
-                <span className="inline-flex items-center gap-1"><Meh className="h-3.5 w-3.5 text-amber-500" />Pasivos (7-8): <b>{summary.passives}</b></span>
-                <span className="inline-flex items-center gap-1"><Frown className="h-3.5 w-3.5 text-rose-500" />Detractores (0-6): <b>{summary.detractors}</b></span>
+              <div className="mt-2.5 flex flex-wrap gap-4 text-xs text-slate-600">
+                <span className="inline-flex items-center gap-1"><Smile className="h-3.5 w-3.5 text-emerald-500" />Promotores (9-10): <b className="tabular-nums">{summary.promoters}</b></span>
+                <span className="inline-flex items-center gap-1"><Meh className="h-3.5 w-3.5 text-amber-500" />Pasivos (7-8): <b className="tabular-nums">{summary.passives}</b></span>
+                <span className="inline-flex items-center gap-1"><Frown className="h-3.5 w-3.5 text-rose-500" />Detractores (0-6): <b className="tabular-nums">{summary.detractors}</b></span>
               </div>
             </>
           )}
         </Card>
         <Card className="p-4">
-          <p className="text-[11px] font-medium text-slate-500">Tasa de respuesta</p>
-          <p className="mt-1 text-3xl font-semibold tabular-nums text-slate-900">{responseRate === null ? '—' : `${responseRate}%`}</p>
-          <p className="text-[11px] text-slate-400">{data.answered} de {data.sent} encuestas enviadas</p>
+          <p className="text-xs font-medium text-slate-500">Tasa de respuesta</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-slate-900">{responseRate === null ? '—' : `${responseRate}%`}</p>
+          <p className="mt-0.5 text-xs text-slate-500">{data.answered} de {data.sent} encuestas enviadas</p>
         </Card>
       </div>
 
       <Card className="p-4">
-        <p className="mb-3 text-[11px] font-medium text-slate-500">Evolución mensual</p>
-        <div className="flex h-36 items-end gap-1.5" role="img" aria-label="NPS por mes">
+        <p className="text-xs font-medium text-slate-500">Evolución mensual</p>
+        <div className="mt-3 flex h-36 items-end gap-1.5" role="img" aria-label="NPS por mes">
           {data.trend.map((month) => (
             <div key={month.month} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${month.month}: ${month.nps ?? 'sin datos'} (${month.responses} respuestas)`}>
-              <span className={`text-[10px] font-semibold tabular-nums ${npsTone(month.nps)}`}>{month.nps ?? ''}</span>
+              <span className={`text-xs font-medium tabular-nums ${npsTone(month.nps)}`}>{month.nps ?? ''}</span>
               <div className="flex w-full max-w-8 flex-1 items-end rounded-md bg-slate-50">
                 <div className={`w-full rounded-md ${month.nps === null ? '' : month.nps >= 50 ? 'bg-emerald-400' : month.nps >= 0 ? 'bg-amber-300' : 'bg-rose-400'}`} style={{ height: `${(month.responses / maxResponses) * 100}%` }} />
               </div>
-              <span className="text-[10px] capitalize text-slate-400">{monthLabel(month.month)}</span>
+              <span className="text-xs capitalize text-slate-500">{monthLabel(month.month)}</span>
             </div>
           ))}
         </div>
-        <p className="mt-2 text-[10px] text-slate-400">La altura indica cuántas respuestas hubo; el número y el color, el NPS del mes.</p>
+        <p className="mt-2 text-xs text-slate-500">La altura indica cuántas respuestas hubo; el número y el color, el NPS del mes.</p>
       </Card>
 
-      <Card className="p-0">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <h2 className="text-sm font-semibold text-slate-900">Encuestas</h2>
-          <Select value={filter} onChange={(e) => setFilter(e.target.value)} className="!w-auto">
-            {FILTERS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </Select>
+          <div className="max-w-full overflow-x-auto">
+            <Segmented label="Filtrar encuestas" value={filter} onChange={setFilter} options={FILTERS.map((item) => ({ key: item.value, label: item.label }))} className="w-max" />
+          </div>
         </div>
-        {surveys.length === 0 ? <p className="px-4 py-10 text-center text-xs text-slate-400">No hay encuestas con este filtro.</p> : (
+        {surveys.length === 0 ? (
+          <div className="px-5 py-12 text-center">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Smile className="h-5 w-5" /></span>
+            <p className="mt-3 text-sm font-medium text-slate-900">No hay encuestas con este filtro.</p>
+            <p className="mt-1 text-xs text-slate-500">Prueba con otro estado o envía una nueva encuesta.</p>
+            {filter !== 'all' && <CleanButton variant="secondary" size="sm" className="mt-4" onClick={() => setFilter('all')}>Ver todas</CleanButton>}
+          </div>
+        ) : (
           <ul className="divide-y divide-slate-100">
             {surveys.map((survey) => <SurveyRow key={survey.id} survey={survey} onDelete={async () => {
               if (await confirm({ title: 'Eliminar encuesta', description: 'Se eliminará la encuesta y su respuesta. No se puede deshacer.', confirmLabel: 'Eliminar', tone: 'danger' })) remove.mutate(survey.id);
@@ -145,18 +153,24 @@ export function NpsPage() {
 }
 
 function SurveyRow({ survey, onDelete }: { survey: NpsSurvey; onDelete: () => void }) {
+  const category = survey.category ? CATEGORY[survey.category] : null;
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
-      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-semibold tabular-nums ${survey.category ? CATEGORY[survey.category].className + ' ring-1' : 'bg-slate-50 text-slate-300'}`}>{survey.score ?? '–'}</div>
+    <li className="flex items-start gap-3 px-5 py-3.5">
+      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums ${category ? category.className : 'bg-slate-100 text-slate-400'}`}>{survey.score ?? '–'}</div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium text-slate-800">{survey.recipientName || survey.recipientEmail}{survey.project ? <span className="font-normal text-slate-400"> · {survey.project.name}</span> : null}</p>
-        {survey.comment && <p className="mt-0.5 whitespace-pre-line text-xs text-slate-600">“{survey.comment}”</p>}
-        <p className="mt-0.5 text-[11px] text-slate-400">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <p className="min-w-0 truncate text-sm font-medium text-slate-900">{survey.recipientName || survey.recipientEmail}{survey.project ? <span className="font-normal text-slate-500"> · {survey.project.name}</span> : null}</p>
+          {category && <Pill tone={category.tone}>{category.label}</Pill>}
+        </div>
+        {survey.comment && <p className="mt-0.5 whitespace-pre-line text-sm text-slate-600">“{survey.comment}”</p>}
+        <p className="mt-0.5 text-xs text-slate-500">
           {survey.respondedAt ? `Respondió ${formatDateTime(survey.respondedAt)}` : survey.expired ? 'Caducada sin respuesta' : survey.sentAt ? `Enviada ${formatDateTime(survey.sentAt)} · pendiente` : 'Correo no enviado (revisa la configuración SMTP)'}
           {survey.trigger === 'project_completed' ? ' · automática' : ''}
         </p>
       </div>
-      <button type="button" onClick={onDelete} className="rounded-lg p-1.5 text-slate-300 hover:bg-rose-50 hover:text-rose-500" aria-label="Eliminar encuesta"><Trash2 className="h-3.5 w-3.5" /></button>
+      <IconButton label="Eliminar encuesta" tone="danger" onClick={onDelete} className="shrink-0">
+        <Trash2 className="h-4 w-4" />
+      </IconButton>
     </li>
   );
 }
@@ -180,19 +194,19 @@ function SendModal({ projects, onClose }: { projects: NpsData['projects']; onClo
       <form onSubmit={submit} className="space-y-4 p-6">
         <div>
           <FieldLabel>Correos (separados por coma o salto de línea, máx. 50)</FieldLabel>
-          <textarea required rows={3} value={emails} onChange={(e) => setEmails(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" placeholder="cliente@empresa.com" />
+          <textarea required rows={3} value={emails} onChange={(e) => setEmails(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" placeholder="cliente@empresa.com" />
         </div>
         {single && <div><FieldLabel>Nombre (opcional)</FieldLabel><Input maxLength={150} value={name} onChange={(e) => setName(e.target.value)} /></div>}
         <div>
           <FieldLabel>Proyecto (opcional)</FieldLabel>
-          <Select value={projectId} onChange={(e) => setProjectId(Number(e.target.value))}>
+          <Select value={projectId} onChange={(e) => setProjectId(Number(e.target.value))} className="h-9 w-full">
             <option value={0}>Experiencia general con la agencia</option>
             {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
           </Select>
         </div>
-        <p className="text-[11px] text-slate-400">No se reenvía a un correo que ya recibió encuesta del mismo proyecto en los últimos 90 días.</p>
+        <p className="text-xs text-slate-500">No se reenvía a un correo que ya recibió encuesta del mismo proyecto en los últimos 90 días.</p>
         <ModalActions onCancel={onClose}>
-          <button type="submit" disabled={send.isPending} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-60">{send.isPending ? 'Enviando…' : 'Enviar'}</button>
+          <CleanButton type="submit" disabled={send.isPending} icon={<Send className="h-4 w-4" />}>{send.isPending ? 'Enviando…' : 'Enviar'}</CleanButton>
         </ModalActions>
       </form>
     </ModalShell>
@@ -214,13 +228,14 @@ function SettingsModal({ settings, onClose }: { settings: NpsData['settings']; o
   return (
     <ModalShell title="Ajustes de NPS" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4 p-6">
-        <label className="flex items-start gap-2 text-xs text-slate-700">
-          <input type="checkbox" className="mt-0.5" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
-          <span>Enviar automáticamente a los clientes del proyecto cuando pase a <b>Completado</b></span>
-        </label>
+        <CheckRow
+          checked={auto}
+          onChange={() => setAuto((current) => !current)}
+          title={<>Enviar automáticamente a los clientes del proyecto cuando pase a <b className="font-semibold">Completado</b></>}
+        />
         <div><FieldLabel>Pregunta</FieldLabel><Input maxLength={255} value={question} onChange={(e) => setQuestion(e.target.value)} /></div>
         <ModalActions onCancel={onClose}>
-          <button type="submit" disabled={save.isPending} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-60">Guardar</button>
+          <CleanButton type="submit" disabled={save.isPending}>{save.isPending ? 'Guardando…' : 'Guardar'}</CleanButton>
         </ModalActions>
       </form>
     </ModalShell>

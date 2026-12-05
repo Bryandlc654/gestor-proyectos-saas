@@ -2,9 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Copy, CopyPlus, Plus, Save, Target, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ErrorState, PageHeader, Select, Skeleton } from '../../components/ui';
-import { CleanInput as Input } from '../../components/clean';
-import { CleanCard as Card } from '../../components/clean';
+import { ErrorState, Select, Skeleton } from '../../components/ui';
+import { CleanCard as Card, CleanInput as Input, cleanButtonClass } from '../../components/clean';
 import { LoadingButton, useToast } from '../../components/feedback';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { apiGet, apiPost } from '../../lib/api';
@@ -345,17 +344,17 @@ export function QuoteFormPage() {
   return (
     <div className="space-y-6">
       <Link to={isEdit ? `/quotes/${id}` : '/quotes'} className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900"><ArrowLeft className="h-3.5 w-3.5" /> Volver a cotizaciones</Link>
-      <PageHeader
-        title={isEdit ? 'Editar cotización' : 'Nueva cotización'}
-        subtitle="Los totales se recalculan en el servidor al guardar."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="hidden rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-900 sm:inline-flex">Total · {formatMoney(totals.total, form.currency)}</span>
-            <Link to={isEdit ? `/quotes/${id}` : '/quotes'} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Cancelar</Link>
-            <LoadingButton pending={save.isPending} pendingLabel="Guardando..." onClick={submit} disabled={form.title.trim() === '' || form.clientName.trim() === ''} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Save className="h-3.5 w-3.5" /> {isEdit ? 'Guardar cambios' : 'Guardar cotización'}</LoadingButton>
-          </div>
-        }
-      />
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">{isEdit ? 'Editar cotización' : 'Nueva cotización'}</h1>
+          <p className="mt-1 text-sm text-slate-500">Los totales se recalculan en el servidor al guardar.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="hidden rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-900 sm:inline-flex">Total · {formatMoney(totals.total, form.currency)}</span>
+          <Link to={isEdit ? `/quotes/${id}` : '/quotes'} className={cleanButtonClass('secondary', 'sm')}>Cancelar</Link>
+          <LoadingButton pending={save.isPending} pendingLabel="Guardando..." onClick={submit} disabled={form.title.trim() === '' || form.clientName.trim() === ''} className={cleanButtonClass('primary', 'sm')}><Save className="h-3.5 w-3.5" /> {isEdit ? 'Guardar cambios' : 'Guardar cotización'}</LoadingButton>
+        </div>
+      </header>
 
       {dealData && (
         <div className="flex items-start gap-3 rounded-2xl border border-brand-200/80 bg-brand-50/70 p-4 sm:p-5">

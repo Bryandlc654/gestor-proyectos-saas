@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LayoutTemplate } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, ErrorState, Input, Skeleton } from '../../components/ui';
+import { CleanButton, CleanCard, CleanInput } from '../../components/clean';
+import { ErrorState, Skeleton } from '../../components/ui';
 import { useConfirm, useToast } from '../../components/feedback';
 import { apiGet, apiPost } from '../../lib/api';
 import { formatDate } from '../../lib/format';
@@ -37,28 +38,29 @@ export function TemplatesPage() {
   if (error || !data) return <ErrorState message={error instanceof Error ? error.message : 'No se pudieron cargar las plantillas.'} />;
 
   return (
-    <div className="space-y-5">
-      <h1 className="text-base font-semibold tracking-tight text-slate-900 sm:text-lg">Plantillas</h1>
-
-      <p className="text-sm text-slate-500">
-        Guarda un proyecto como plantilla desde su página (menú de acciones) y reutiliza sus tareas y checklists.
-        Las tareas se crean en estado pendiente y sin responsable.
-      </p>
+    <div className="space-y-6">
+      <div className="min-w-0">
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Plantillas</h1>
+        <p className="mt-1 max-w-3xl text-sm text-slate-500">
+          Guarda un proyecto como plantilla desde su página (menú de acciones) y reutiliza sus tareas y checklists.
+          Las tareas se crean en estado pendiente y sin responsable.
+        </p>
+      </div>
 
       {data.templates.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><LayoutTemplate className="h-6 w-6" /></div>
-          <h2 className="text-sm font-semibold text-slate-800">Todavía no hay plantillas</h2>
+        <CleanCard className="px-6 py-16 text-center">
+          <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><LayoutTemplate className="h-5 w-5" /></span>
+          <p className="mt-3 text-sm font-medium text-slate-900">Todavía no hay plantillas</p>
           <p className="mt-1 text-xs text-slate-500">Abre un proyecto y usa “Guardar plantilla”.</p>
-        </div>
+        </CleanCard>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {data.templates.map((template) => (
-            <Card key={template.id} className="space-y-3 p-5">
-              <div className="flex items-start justify-between gap-2">
+            <CleanCard key={template.id} className="p-5">
+              <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="truncate text-sm font-semibold text-slate-900">{template.name}</h2>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="mt-0.5 text-xs tabular-nums text-slate-500">
                     {template.category || 'General'} · creada {formatDate(template.createdAt)}
                     {template.createdBy ? ` · ${template.createdBy}` : ''}
                   </p>
@@ -66,22 +68,22 @@ export function TemplatesPage() {
                 <span className="h-2.5 w-2.5 flex-shrink-0 rounded-full" style={{ backgroundColor: template.color }} />
               </div>
 
-              {template.description && <p className="line-clamp-2 text-xs text-slate-500">{template.description}</p>}
+              {template.description && <p className="mt-2 line-clamp-2 text-xs text-slate-500">{template.description}</p>}
 
-              <form className="space-y-2 border-t border-slate-100 pt-2" onSubmit={(event) => {
+              <form className="mt-4 space-y-3 border-t border-slate-100 pt-4" onSubmit={(event) => {
                 event.preventDefault();
                 createProject.mutate({ templateId: template.id, name: names[template.id] ?? '', deadline: deadlines[template.id] ?? '' });
               }}>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
-                  <Input value={names[template.id] ?? ''} onChange={(event) => setNames({ ...names, [template.id]: event.target.value })} required placeholder="Nombre del nuevo proyecto" className="px-3 py-2" />
-                  <Input type="date" value={deadlines[template.id] ?? ''} onChange={(event) => setDeadlines({ ...deadlines, [template.id]: event.target.value })} className="px-3 py-2" />
+                  <CleanInput value={names[template.id] ?? ''} onChange={(event) => setNames({ ...names, [template.id]: event.target.value })} required placeholder="Nombre del nuevo proyecto" />
+                  <CleanInput type="date" value={deadlines[template.id] ?? ''} onChange={(event) => setDeadlines({ ...deadlines, [template.id]: event.target.value })} className="tabular-nums" />
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <button type="submit" disabled={createProject.isPending || !(names[template.id] ?? '').trim()} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60">Crear proyecto</button>
-                  <button type="button" disabled={deleteTemplate.isPending} onClick={async () => { if (await confirm({ title: 'Eliminar plantilla', description: template.name, confirmLabel: 'Eliminar', tone: 'danger' })) deleteTemplate.mutate(template.id); }} className="text-[11px] font-medium text-rose-600 transition hover:text-rose-700 disabled:opacity-60">Eliminar</button>
+                  <CleanButton type="submit" size="sm" disabled={createProject.isPending || !(names[template.id] ?? '').trim()}>Crear proyecto</CleanButton>
+                  <CleanButton type="button" variant="danger-ghost" size="sm" disabled={deleteTemplate.isPending} onClick={async () => { if (await confirm({ title: 'Eliminar plantilla', description: template.name, confirmLabel: 'Eliminar', tone: 'danger' })) deleteTemplate.mutate(template.id); }}>Eliminar</CleanButton>
                 </div>
               </form>
-            </Card>
+            </CleanCard>
           ))}
         </div>
       )}

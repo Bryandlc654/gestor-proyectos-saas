@@ -148,17 +148,17 @@ function DealModal({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate text-base font-semibold text-slate-900">{deal?.title ?? 'Nueva oportunidad'}</h2>
-              {deal && <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${STAGE_META[deal.stage]?.tone === 'emerald' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : STAGE_META[deal.stage]?.tone === 'rose' ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-slate-200 bg-white text-slate-600'}`}>{crm.stages.find((stage) => stage.key === deal.stage)?.label ?? deal.stage}</span>}
-              {stalled && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">Estancada</span>}
+              {deal && <Pill tone={STAGE_META[deal.stage]?.tone ?? 'slate'}>{crm.stages.find((stage) => stage.key === deal.stage)?.label ?? deal.stage}</Pill>}
+              {stalled && <Pill tone="amber">Estancada</Pill>}
             </div>
             <p className="truncate text-xs text-slate-500">{subtitle}</p>
           </div>
         </div>
         <div className="flex flex-shrink-0 items-center gap-1">
           {mode === 'view' && deal && (
-            <button type="button" onClick={() => setMode('edit')} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Pencil className="h-3.5 w-3.5 text-brand-600" /> Editar</button>
+            <CleanButton variant="secondary" size="sm" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setMode('edit')}>Editar</CleanButton>
           )}
-          <button type="button" onClick={onClose} className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" aria-label="Cerrar"><X className="h-5 w-5" /></button>
+          <IconButton label="Cerrar" onClick={onClose}><X className="h-4 w-4" /></IconButton>
         </div>
       </div>
 
@@ -240,8 +240,8 @@ function DealModal({
                 <p className="text-2xl font-semibold tracking-tight text-slate-900">{formatMoney(deal.value, deal.currency)}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {deal.quotesCount > 0 && <span className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-[10px] font-semibold text-brand-700"><FileText className="h-3 w-3" /> {deal.quotesCount} propuesta{deal.quotesCount === 1 ? '' : 's'}{deal.latestQuoteStatus ? ` · ${deal.latestQuoteStatus}` : ''}</span>}
-                {deal.convertedProjectId && <Link to={`/projects/${deal.convertedProjectId}`} className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700"><FolderOpen className="h-3 w-3" /> {deal.convertedProject || 'Proyecto'}</Link>}
+                {deal.quotesCount > 0 && <Pill tone="brand"><FileText className="h-3 w-3" /> {deal.quotesCount} propuesta{deal.quotesCount === 1 ? '' : 's'}{deal.latestQuoteStatus ? ` · ${deal.latestQuoteStatus}` : ''}</Pill>}
+                {deal.convertedProjectId && <Link to={`/projects/${deal.convertedProjectId}`} className="transition hover:opacity-80"><Pill tone="emerald"><FolderOpen className="h-3 w-3" /> {deal.convertedProject || 'Proyecto'}</Pill></Link>}
               </div>
             </div>
 

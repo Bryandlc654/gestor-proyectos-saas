@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, Globe, Link2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, Globe, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useDialog } from '../../../components/feedback';
 import { Skeleton } from '../../../components/ui';
+import { IconButton, Segmented, cleanButtonClass } from '../../../components/clean';
 import { formatDate } from '../../../lib/format';
 import type { ProjectMeeting } from './MeetingsTab';
 import { formatBytes } from './shared';
@@ -137,39 +138,41 @@ export function PreviewModal({ title, subtitle, file, linkUrl, initial, onClose,
     return () => window.removeEventListener('keydown', onKey);
   }, [onPrev, onNext]);
 
-  const navButton = 'flex-shrink-0 rounded-lg p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent';
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 backdrop-blur-xs sm:p-4" onClick={onClose}>
       <div ref={ref} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Vista previa: ${title}`} className="flex h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xl">
-        <div className="flex items-center gap-2 border-b border-slate-100 bg-slate-50/50 px-3 py-3 sm:gap-3 sm:px-5">
+        <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-3 sm:gap-3 sm:px-5">
           {(onPrev !== undefined || onNext !== undefined) && (
             <div className="flex flex-shrink-0 items-center gap-0.5">
-              <button type="button" disabled={!onPrev} onClick={() => onPrev?.()} className={navButton} aria-label="Anterior" title="Anterior (←)"><ChevronLeft className="h-5 w-5" /></button>
-              {position && <span className="hidden min-w-[3rem] text-center text-[11px] tabular-nums text-slate-400 sm:inline">{position}</span>}
-              <button type="button" disabled={!onNext} onClick={() => onNext?.()} className={navButton} aria-label="Siguiente" title="Siguiente (→)"><ChevronRight className="h-5 w-5" /></button>
+              <IconButton label="Anterior" onClick={() => onPrev?.()} disabled={!onPrev}><ChevronLeft className="h-5 w-5" /></IconButton>
+              {position && <span className="hidden min-w-[3rem] text-center text-xs tabular-nums text-slate-500 sm:inline">{position}</span>}
+              <IconButton label="Siguiente" onClick={() => onNext?.()} disabled={!onNext}><ChevronRight className="h-5 w-5" /></IconButton>
             </div>
           )}
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-sm font-semibold text-slate-900">{title}</h3>
-            {subtitle && <p className="truncate text-[11px] text-slate-400">{subtitle}</p>}
+            {subtitle && <p className="truncate text-xs text-slate-500">{subtitle}</p>}
           </div>
           {sources.length > 1 && (
-            <div className="flex flex-shrink-0 rounded-full bg-slate-100 p-1 text-xs font-medium" role="tablist">
-              {sources.map((item) => (
-                <button key={item} type="button" role="tab" aria-selected={source === item} onClick={() => setSource(item)} className={`inline-flex items-center gap-1 rounded-full px-3 py-1 transition ${source === item ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
-                  {item === 'file' ? <><FileText className="h-3 w-3" />Archivo</> : <><Link2 className="h-3 w-3" />Enlace</>}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Origen de la vista previa"
+              value={source}
+              onChange={(key) => setSource(key)}
+              options={[{ key: 'file', label: 'Archivo' }, { key: 'link', label: 'Enlace' }]}
+              className="flex-shrink-0"
+            />
           )}
           {source === 'file' && file?.downloadUrl && (
-            <a href={file.downloadUrl} className="hidden h-7 flex-shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25" title="Descargar"><Download className="h-3.5 w-3.5" />Descargar</a>
+            <span className="hidden flex-shrink-0 sm:inline-flex">
+              <a href={file.downloadUrl} className={cleanButtonClass('ghost', 'sm')} title="Descargar"><Download className="h-3.5 w-3.5" />Descargar</a>
+            </span>
           )}
           {source === 'link' && linkUrl && (
-            <a href={linkUrl} target="_blank" rel="noreferrer" className="hidden h-7 flex-shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25" title="Abrir en una pestaña nueva"><ExternalLink className="h-3.5 w-3.5" />Abrir</a>
+            <span className="hidden flex-shrink-0 sm:inline-flex">
+              <a href={linkUrl} target="_blank" rel="noreferrer" className={cleanButtonClass('ghost', 'sm')} title="Abrir en una pestaña nueva"><ExternalLink className="h-3.5 w-3.5" />Abrir</a>
+            </span>
           )}
-          <button type="button" onClick={onClose} className="flex-shrink-0 rounded-full p-1 text-slate-400 hover:text-slate-600" aria-label="Cerrar"><X className="h-5 w-5" /></button>
+          <IconButton label="Cerrar" onClick={onClose}><X className="h-5 w-5" /></IconButton>
         </div>
         <div className="min-h-0 flex-1 bg-slate-100/60">
           {source === 'file' && file ? <FilePreview key={file.previewUrl ?? file.name} file={file} /> : <LinkPreview key={linkUrl ?? ''} url={linkUrl ?? ''} />}
@@ -194,7 +197,7 @@ function FilePreview({ file }: { file: PreviewFile }) {
       icon={<FileText className="h-10 w-10 text-slate-300" />}
       title={file.name}
       detail={`${file.size !== null ? `${formatBytes(file.size)} · ` : ''}Este formato (Word, Excel, PowerPoint, ZIP…) no se puede mostrar en el navegador. Descárgalo para abrirlo.`}
-      action={file.downloadUrl ? <a href={file.downloadUrl} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Download className="h-4 w-4" />Descargar archivo</a> : null}
+      action={file.downloadUrl ? <a href={file.downloadUrl} className={cleanButtonClass('primary', 'sm')}><Download className="h-4 w-4" />Descargar archivo</a> : null}
     />
   );
 }
@@ -221,8 +224,8 @@ function LinkPreview({ url }: { url: string }) {
     return (
       <div className="flex h-full flex-col">
         <iframe src={embed.src} title={`Vista previa (${embed.provider})`} className="min-h-0 w-full flex-1 border-0 bg-white" allow="autoplay; fullscreen; picture-in-picture; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-        <p className="border-t border-slate-100 bg-white px-4 py-2 text-[11px] text-slate-400">
-          Vista previa de {embed.provider}. Si no carga, revisa que el documento esté compartido con tu cuenta o <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 hover:underline">ábrelo en una pestaña nueva</a>.
+        <p className="border-t border-slate-100 bg-white px-4 py-2 text-xs text-slate-500">
+          Vista previa de {embed.provider}. Si no carga, revisa que el documento esté compartido con tu cuenta o <a href={url} target="_blank" rel="noreferrer" className="font-medium text-brand-700 hover:underline">ábrelo en una pestaña nueva</a>.
         </p>
       </div>
     );
@@ -234,7 +237,7 @@ function LinkPreview({ url }: { url: string }) {
       icon={<Globe className="h-10 w-10 text-slate-300" />}
       title={host}
       detail={<>Este sitio no permite mostrarse dentro de la app.<span className="mt-1 block break-all text-slate-400">{url}</span></>}
-      action={<a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><ExternalLink className="h-4 w-4" />Abrir enlace</a>}
+      action={<a href={url} target="_blank" rel="noreferrer" className={cleanButtonClass('primary', 'sm')}><ExternalLink className="h-4 w-4" />Abrir enlace</a>}
     />
   );
 }

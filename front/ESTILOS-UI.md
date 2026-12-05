@@ -99,6 +99,10 @@ con avatar). Entre controles de una barra: `gap-2`.
 | `Switch` | Interruptor encendido/apagado con etiqueta y descripción (activo = tinta oscura). |
 | `CleanModal` | Modal estándar: cabecera icono + título, cuerpo con scroll, pie fijo con acciones. Escape y clic fuera cierran. |
 | `Callout` | Aviso suave sin borde (`slate`, `amber`, `emerald`, `brand`) para información importante. |
+| `CleanCard` | Tarjeta base: `rounded-2xl`, borde `slate-200/70` y `shadow-2xs`. |
+| `CleanInput` | Campo de texto `h-9`, `rounded-xl`, con foco de marca. |
+| `FieldLabel` | Etiqueta de campo `text-xs font-medium text-slate-700` con ayuda opcional. |
+| `cleanButtonClass` | Clases del botón para aplicar a `<Link>` u otros elementos que deban parecer botón. |
 
 ## 8. Patrones
 
@@ -140,6 +144,8 @@ con avatar). Entre controles de una barra: `gap-2`.
 6. Cotizaciones ✅ (listado con pipeline y tabla, detalle y formulario).
 7. Finanzas ✅ (`/finance`: cobros y pagos, pestañas con contador, filtros en tarjeta, modales de cuentas y pagos).
 8. Caja ✅ (`/cash`: movimientos, categorías, cuentas y automatización; modales de alta).
-9. Siguientes candidatos: Contratos recurrentes, Briefs.
-10. Al migrar un módulo, no tocar los componentes compartidos antiguos (`components/ui.tsx`) hasta que
-   la mayoría de módulos use `clean.tsx`; después, unificar.
+9. Dashboard ✅ (`/app`: cabecera con fecha, KPIs neutros, franja de finanzas, proyectos con etiquetas pastel y gráficas; sin mayúsculas ni colores sueltos).
+10. Resto del panel ✅: Calendario, Facturación, Rentabilidad, Reportes, Contratos recurrentes, Bóveda, Wiki, Briefs, NPS, Soporte, Plantillas, Papelera, Configuración y la ficha de empresa del CRM. También las piezas internas de tareas (checklists, adjuntos, selector de responsable) y el visor de actas.
+11. Páginas públicas ✅ (brief y NPS: misma base neutra, tarjetas de borde fino, etiquetas pastel y acción principal en tinta).
+12. No quedan páginas del panel sin migrar. Siguiente paso: unificar los componentes compartidos antiguos
+   (`components/ui.tsx`) cuando ningún módulo dependa de ellos.

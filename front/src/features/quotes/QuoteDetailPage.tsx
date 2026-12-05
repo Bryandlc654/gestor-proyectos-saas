@@ -2,9 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowLeft, Check, Copy, Download, ExternalLink, FileText, FolderOpen, Mail, Pencil, Receipt, Send, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ErrorState, PageHeader, Select, Skeleton } from '../../components/ui';
-import { Pill } from '../../components/clean';
-import { CleanCard as Card } from '../../components/clean';
+import { ErrorState, Select, Skeleton } from '../../components/ui';
+import { CleanButton, CleanCard as Card, Pill, cleanButtonClass } from '../../components/clean';
 import { Modal, useConfirm, useToast } from '../../components/feedback';
 import { apiGet, apiPost } from '../../lib/api';
 import { formatDate, formatMoney } from '../../lib/format';
@@ -100,17 +99,19 @@ export function QuoteDetailPage() {
   return (
     <div className="space-y-6">
       <Link to="/quotes" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900"><ArrowLeft className="h-3.5 w-3.5" /> Volver a cotizaciones</Link>
-      <PageHeader
-        title={`${quote.number} · ${quote.title}`}
-        subtitle={`${quote.clientName}${quote.companyName ? ` · ${quote.companyName}` : ''} · ${formatDate(quote.issueDate)}${quote.version > 1 ? ` · Versión ${quote.version}` : ''}`}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link to={`/quotes/${quote.id}/edit`} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Pencil className="h-3.5 w-3.5" /> Editar</Link>
-            <button type="button" onClick={() => setPreview(true)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Download className="h-3.5 w-3.5" /> Vista previa</button>
-            <button type="button" onClick={() => void askSend()} disabled={sendQuote.isPending} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Send className="h-3.5 w-3.5" /> Enviar</button>
-          </div>
-        }
-      />
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-semibold tracking-tight text-slate-900">{quote.number} · {quote.title}</h1>
+          <p className="mt-1 truncate text-sm text-slate-500">{`${quote.clientName}${quote.companyName ? ` · ${quote.companyName}` : ''} · ${formatDate(quote.issueDate)}${quote.version > 1 ? ` · Versión ${quote.version}` : ''}`}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to={`/quotes/${quote.id}/edit`} className={cleanButtonClass('secondary', 'sm')}>
+            <Pencil className="h-3.5 w-3.5" /> Editar
+          </Link>
+          <CleanButton variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} onClick={() => setPreview(true)}>Vista previa</CleanButton>
+          <CleanButton size="sm" icon={<Send className="h-3.5 w-3.5" />} onClick={() => void askSend()} disabled={sendQuote.isPending}>Enviar</CleanButton>
+        </div>
+      </header>
 
       {expired && <div className="flex items-center gap-2 rounded-2xl bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"><AlertTriangle className="h-4 w-4" /> Esta cotización venció el {formatDate(quote.validUntil)}.</div>}
 
@@ -121,7 +122,7 @@ export function QuoteDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Pill tone={quote.status === 'aceptada' ? 'emerald' : quote.status === 'rechazada' ? 'rose' : quote.status === 'enviada' ? 'brand' : 'slate'}>{quote.statusLabel}</Pill>
                 {quote.projectName && <span className="text-xs text-slate-500">{quote.projectName}</span>}
-                {quote.emailCount > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500"><Mail className="h-3 w-3" /> Enviada {quote.emailCount} vez{quote.emailCount === 1 ? '' : 'es'}</span>}
+                {quote.emailCount > 0 && <Pill tone="slate"><Mail className="h-3 w-3" /> Enviada {quote.emailCount} vez{quote.emailCount === 1 ? '' : 'es'}</Pill>}
               </div>
               <Select value={quote.status} disabled={setStatus.isPending} onChange={(event) => setStatus.mutate(event.target.value)} className="w-auto">{data.statuses.map((status) => <option key={status.key} value={status.key}>{status.label}</option>)}</Select>
             </div>

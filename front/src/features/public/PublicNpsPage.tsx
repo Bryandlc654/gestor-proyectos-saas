@@ -1,6 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
+import { CleanButton } from '../../components/clean';
 import { Message } from './PublicBriefPage';
 import { publicGet, publicInput, publicPost } from './publicApi';
 
@@ -15,10 +16,10 @@ interface PublicSurvey {
 }
 
 function scoreColor(score: number, selected: boolean): string {
-  if (!selected) return 'border-slate-200 bg-white text-slate-600 hover:border-slate-300';
-  if (score >= 9) return 'border-emerald-500 bg-emerald-500 text-white';
-  if (score >= 7) return 'border-amber-400 bg-amber-400 text-white';
-  return 'border-rose-500 bg-rose-500 text-white';
+  if (!selected) return 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50';
+  if (score >= 9) return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+  if (score >= 7) return 'border-amber-200 bg-amber-50 text-amber-700';
+  return 'border-rose-200 bg-rose-50 text-rose-700';
 }
 
 export function PublicNpsPage() {
@@ -62,23 +63,23 @@ export function PublicNpsPage() {
         {survey && (done || survey.answered) && <Message title="¡Gracias por tu respuesta!" text={`Tu opinión ayuda a ${survey.agency} a mejorar.`} success />}
         {survey && !done && !survey.answered && survey.expired && <Message title="Encuesta caducada" text="Este enlace ya no admite respuestas." />}
         {survey && !done && !survey.answered && !survey.expired && (
-          <form onSubmit={submit} className="space-y-6 rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm sm:p-8">
+          <form onSubmit={submit} className="space-y-6 rounded-2xl border border-slate-200/70 bg-white p-5 shadow-2xs sm:p-7">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">{survey.agency}</p>
-              <h1 className="mt-2 text-lg font-semibold leading-snug text-slate-900">{survey.question}</h1>
+              <p className="text-xs font-medium text-slate-500">{survey.agency}</p>
+              <h1 className="mt-1.5 text-lg font-semibold leading-snug tracking-tight text-slate-900">{survey.question}</h1>
               {survey.project && <p className="mt-1 text-sm text-slate-500">Proyecto: {survey.project}</p>}
             </div>
             <fieldset>
               <legend className="sr-only">Puntuación de 0 a 10</legend>
               <div className="grid grid-cols-11 gap-1 sm:gap-1.5">
                 {Array.from({ length: 11 }, (_, value) => (
-                  <label key={value} className={`flex h-10 cursor-pointer items-center justify-center rounded-lg border text-sm font-semibold transition sm:h-11 ${scoreColor(value, score === value)}`}>
+                  <label key={value} className={`flex h-10 cursor-pointer items-center justify-center rounded-xl border text-sm font-medium tabular-nums transition sm:h-11 ${scoreColor(value, score === value)}`}>
                     <input type="radio" name="score" className="sr-only" checked={score === value} onChange={() => setScore(value)} />
                     {value}
                   </label>
                 ))}
               </div>
-              <div className="mt-2 flex justify-between text-[11px] text-slate-400"><span>Nada probable</span><span>Muy probable</span></div>
+              <div className="mt-2 flex justify-between text-xs text-slate-500"><span>Nada probable</span><span>Muy probable</span></div>
             </fieldset>
             {score !== null && (
               <div>
@@ -86,10 +87,10 @@ export function PublicNpsPage() {
                 <textarea rows={4} maxLength={5000} value={comment} onChange={(e) => setComment(e.target.value)} className={publicInput} />
               </div>
             )}
-            {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{error}</p>}
-            <button type="submit" disabled={sending || score === null} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50 sm:w-auto">
-              {sending && <Loader2 className="h-4 w-4 animate-spin" />}Enviar respuesta
-            </button>
+            {error && <p className="rounded-xl bg-rose-50 px-3 py-2.5 text-sm text-rose-700" role="alert">{error}</p>}
+            <CleanButton type="submit" disabled={sending || score === null} className="w-full sm:w-auto" icon={sending ? <Loader2 className="h-4 w-4 animate-spin" /> : undefined}>
+              {sending ? 'Enviando…' : 'Enviar respuesta'}
+            </CleanButton>
           </form>
         )}
       </div>

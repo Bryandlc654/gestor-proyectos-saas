@@ -1,6 +1,7 @@
 import { FileUp, Link2, ListChecks, MessageSquare, Paperclip, Plus, Trash2, X } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { apiPostRoot, apiUploadRoot } from '../../lib/api';
+import { CleanButton, CleanInput as Input, IconButton } from '../../components/clean';
 
 /**
  * Extras que se pueden preparar al crear una tarea: checklists, archivos, enlaces y un comentario inicial.
@@ -153,7 +154,7 @@ export function TaskExtras({ value, onChange, onError }: { value: TaskExtrasValu
               key={section.key}
               type="button"
               onClick={section.onClick}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 ${section.count > 0 ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'}`}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 ${section.count > 0 ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
             >
               {section.icon}
               {section.label}
@@ -168,7 +169,7 @@ export function TaskExtras({ value, onChange, onError }: { value: TaskExtrasValu
         <ChecklistDraft key={checklist.key} checklist={checklist} onChange={(patch) => updateChecklist(checklist.key, patch)} onRemove={() => removeChecklist(checklist.key)} />
       ))}
       {open.has('checklist') && value.checklists.length > 0 && (
-        <button type="button" onClick={addChecklist} className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800"><Plus className="h-3.5 w-3.5" />Otra checklist</button>
+        <CleanButton variant="ghost" size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={addChecklist}>Otra checklist</CleanButton>
       )}
 
       {open.has('files') && (
@@ -236,8 +237,8 @@ function Block({ icon, title, onClose, children }: { icon: ReactNode; title: str
     <div className="rounded-2xl border border-slate-200/70 bg-white p-3">
       <div className="mb-2 flex items-center gap-2 text-slate-500">
         {icon}
-        <span className="flex-1 text-xs font-medium text-slate-700">{title}</span>
-        <button type="button" onClick={onClose} aria-label={`Quitar ${title.toLowerCase()}`} title="Quitar" className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-3.5 w-3.5" /></button>
+        <span className="flex-1 text-sm font-semibold text-slate-900">{title}</span>
+        <IconButton label={`Quitar ${title.toLowerCase()}`} onClick={onClose}><X className="h-3.5 w-3.5" /></IconButton>
       </div>
       {children}
     </div>
@@ -245,7 +246,7 @@ function Block({ icon, title, onClose, children }: { icon: ReactNode; title: str
 }
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return <button type="button" onClick={onClick} aria-label={label} title="Quitar" className="rounded-full p-1 text-slate-300 hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-3.5 w-3.5" /></button>;
+  return <IconButton label={label} tone="danger" onClick={onClick} className="h-7 w-7"><Trash2 className="h-3.5 w-3.5" /></IconButton>;
 }
 
 function ChecklistDraft({ checklist, onChange, onRemove }: { checklist: DraftChecklist; onChange: (patch: Partial<DraftChecklist>) => void; onRemove: () => void }) {
@@ -263,8 +264,8 @@ function ChecklistDraft({ checklist, onChange, onRemove }: { checklist: DraftChe
     <div className="rounded-2xl border border-slate-200/70 bg-white p-3">
       <div className="mb-2 flex items-center gap-2">
         <ListChecks className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-        <input value={checklist.title} onChange={(event) => onChange({ title: event.target.value })} maxLength={150} aria-label="Título de la checklist" className="min-w-0 flex-1 rounded-md border-0 bg-transparent px-1 py-0.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none" />
-        <button type="button" onClick={onRemove} aria-label="Quitar checklist" title="Quitar checklist" className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-3.5 w-3.5" /></button>
+        <input value={checklist.title} onChange={(event) => onChange({ title: event.target.value })} maxLength={150} aria-label="Título de la checklist" className="min-w-0 flex-1 rounded-lg border-0 bg-transparent px-1 py-0.5 text-sm font-medium text-slate-900 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none" />
+        <IconButton label="Quitar checklist" onClick={onRemove}><X className="h-3.5 w-3.5" /></IconButton>
       </div>
       {checklist.items.length > 0 && (
         <ul className="mb-2 space-y-0.5">
@@ -278,8 +279,8 @@ function ChecklistDraft({ checklist, onChange, onRemove }: { checklist: DraftChe
         </ul>
       )}
       <div className="flex items-center gap-2">
-        <input value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} maxLength={255} placeholder="Añadir un paso y pulsar Enter" aria-label="Nuevo paso" className="h-8 min-w-0 flex-1 rounded-xl border border-slate-200 px-2.5 text-xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
-        <button type="button" onClick={add} disabled={draft.trim() === ''} className="h-8 rounded-full px-3 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-40">Añadir</button>
+        <Input value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} maxLength={255} placeholder="Añadir un paso y pulsar Enter" aria-label="Nuevo paso" className="h-8 min-w-0 flex-1" />
+        <CleanButton variant="ghost" size="sm" onClick={add} disabled={draft.trim() === ''}>Añadir</CleanButton>
       </div>
     </div>
   );
@@ -300,9 +301,9 @@ function LinkDraft({ onAdd, onError }: { onAdd: (link: { title: string; url: str
 
   return (
     <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
-      <input value={title} onChange={(event) => setTitle(event.target.value)} onKeyDown={onKeyDown} maxLength={150} placeholder="Título (opcional)" aria-label="Título del enlace" className="h-8 rounded-xl border border-slate-200 px-2.5 text-xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
-      <input value={url} onChange={(event) => setUrl(event.target.value)} onKeyDown={onKeyDown} inputMode="url" placeholder="https://…" aria-label="URL del enlace" className="h-8 rounded-xl border border-slate-200 px-2.5 text-xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
-      <button type="button" onClick={add} disabled={url.trim() === ''} className="h-8 rounded-full px-3 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-40">Añadir</button>
+      <Input value={title} onChange={(event) => setTitle(event.target.value)} onKeyDown={onKeyDown} maxLength={150} placeholder="Título (opcional)" aria-label="Título del enlace" className="h-8" />
+      <Input value={url} onChange={(event) => setUrl(event.target.value)} onKeyDown={onKeyDown} inputMode="url" placeholder="https://…" aria-label="URL del enlace" className="h-8" />
+      <CleanButton variant="ghost" size="sm" onClick={add} disabled={url.trim() === ''}>Añadir</CleanButton>
     </div>
   );
 }
