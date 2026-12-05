@@ -1,0 +1,39 @@
+# /etc/systemd/system/vertice-realtime.service — servidor WebSocket de Vértice Agency
+[Unit]
+Description=Vertice Agency - servidor de tiempo real (WebSocket)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vrealtime
+Group=vrealtime
+WorkingDirectory=/opt/vertice-realtime
+EnvironmentFile=/etc/vertice-realtime.env
+ExecStart=/usr/bin/node /opt/vertice-realtime/server.js
+Restart=always
+RestartSec=3
+
+# Límites: que nunca le quite recursos al ERP de la misma VPS
+MemoryHigh=160M
+MemoryMax=200M
+CPUQuota=50%
+TasksMax=64
+LimitNOFILE=8192
+
+# Aislamiento
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+ReadOnlyPaths=/opt/vertice-realtime
+
+[Install]
+WantedBy=multi-user.target

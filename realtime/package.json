@@ -1,0 +1,16 @@
+{
+  "name": "vertice-realtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidor WebSocket de tiempo real de Vértice Agency (corre en la VPS, no en Hostinger)",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
