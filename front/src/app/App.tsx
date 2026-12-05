@@ -23,6 +23,7 @@ const SettingsPage = lazy(() => import('../features/settings/SettingsPage').then
 const UsersPage = lazy(() => import('../features/users/UsersPage').then((module) => ({ default: module.UsersPage })));
 const TemplatesPage = lazy(() => import('../features/templates/TemplatesPage').then((module) => ({ default: module.TemplatesPage })));
 const TrashPage = lazy(() => import('../features/trash/TrashPage').then((module) => ({ default: module.TrashPage })));
+const NotificationsPage = lazy(() => import('../features/notifications/NotificationsPage').then((module) => ({ default: module.NotificationsPage })));
 const SupportPage = lazy(() => import('../features/support/SupportPage').then((module) => ({ default: module.SupportPage })));
 const ConnectionsPage = lazy(() => import('../features/connections/ConnectionsPage').then((module) => ({ default: module.ConnectionsPage })));
 const ApiTokensPage = lazy(() => import('../features/apiTokens/ApiTokensPage').then((module) => ({ default: module.ApiTokensPage })));
@@ -82,6 +83,7 @@ function PrivateRoutes() {
           <Route path="users" element={<UsersPage />} />
           <Route path="templates" element={<TemplatesPage />} />
           <Route path="trash" element={<TrashPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
           <Route path="support" element={<SupportPage />} />
           <Route path="connections" element={<ConnectionsPage />} />
           <Route path="api-tokens" element={<ApiTokensPage />} />

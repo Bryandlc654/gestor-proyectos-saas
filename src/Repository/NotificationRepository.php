@@ -77,6 +77,57 @@ final class NotificationRepository
     }
 
     /**
+     * Página del historial completo de notificaciones del usuario (más recientes primero).
+     *
+     * $category es el prefijo del tipo ("task" para task.assigned, "project" para project.created…).
+     *
+     * @return array{items: array<int, array>, total: int, unread: int, categories: list<string>}
+     */
+    public function page(int $userId, int $page, int $perPage, bool $onlyUnread = false, string $category = ''): array
+    {
+        $perPage = max(1, min($perPage, 100));
+        $page = max(1, $page);
+        $where = 'user_id = ?';
+        $params = [$userId];
+        if ($onlyUnread) {
+            $where .= ' AND read_at IS NULL';
+        }
+        if ($category !== '') {
+            $where .= ' AND type LIKE ?';
+            $params[] = addcslashes($category, '%_\\') . '.%';
+        }
+
+        $count = $this->db->prepare("SELECT COUNT(*) FROM notifications WHERE {$where}");
+        $count->execute($params);
+        $total = (int)$count->fetchColumn();
+
+        $offset = ($page - 1) * $perPage;
+        $stmt = $this->db->prepare("
+            SELECT id, type, title, message, url, read_at, created_at
+            FROM notifications
+            WHERE {$where}
+            ORDER BY created_at DESC, id DESC
+            LIMIT {$perPage} OFFSET {$offset}
+        ");
+        $stmt->execute($params);
+        $items = array_map(static function (array $row): array {
+            $row['id'] = (int)$row['id'];
+            $row['is_read'] = $row['read_at'] !== null;
+            return $row;
+        }, $stmt->fetchAll(PDO::FETCH_ASSOC));
+
+        $categories = $this->db->prepare("SELECT DISTINCT SUBSTRING_INDEX(type, '.', 1) FROM notifications WHERE user_id = ? ORDER BY 1");
+        $categories->execute([$userId]);
+
+        return [
+            'items' => $items,
+            'total' => $total,
+            'unread' => $this->unreadCount($userId),
+            'categories' => array_map('strval', $categories->fetchAll(PDO::FETCH_COLUMN)),
+        ];
+    }
+
+    /**
      * Crea la misma notificación para varios usuarios en una sola sentencia.
      *
      * @param array<int|string> $userIds

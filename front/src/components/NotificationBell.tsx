@@ -1,19 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck, Inbox } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { apiPostRoot } from '../lib/api';
-
-interface NotificationItem {
-  id: number;
-  type: string;
-  title: string;
-  message: string | null;
-  url: string | null;
-  read_at: string | null;
-  is_read: boolean;
-  created_at: string;
-}
+import { notificationHref, type NotificationItem } from '../lib/notifications';
 
 interface NotificationListResponse {
   success: boolean;
@@ -24,24 +14,6 @@ interface NotificationListResponse {
 interface NotificationCountResponse {
   success: boolean;
   unread: number;
-}
-
-function notificationHref(url: string | null): string | null {
-  if (url === null || url === '') return null;
-  if (url.startsWith('/app')) return url;
-
-  const cleaned = url.replace(/^\/+/, '');
-  const project = cleaned.match(/^project\/(\d+)(.*)$/);
-  if (project) return `/app/projects/${project[1]}${project[2] ?? ''}`;
-  if (/^invoices?(?:[/?#]|$)/.test(cleaned)) return '/app/billing';
-  if (/^tasks(?:[/?#]|$)/.test(cleaned)) return '/app/tasks';
-  if (/^crm(?:[/?#]|$)/.test(cleaned)) return '/app/crm';
-  if (/^cash(?:[/?#]|$)/.test(cleaned)) return '/app/cash';
-  if (/^reports(?:[/?#]|$)/.test(cleaned)) return '/app/reports';
-  if (/^support(?:[/?#]|$)/.test(cleaned)) return '/app/support';
-  if (/^settings(?:[/?#]|$)/.test(cleaned)) return '/app/settings';
-  if (/^finance(?:[/?#]|$)/.test(cleaned)) return `/app/${cleaned}`;
-  return `/app/${cleaned}`;
 }
 
 export function NotificationBell() {
@@ -162,6 +134,9 @@ export function NotificationBell() {
               </button>
             ))}
           </div>
+          <Link to="/notifications" onClick={() => setOpen(false)} className="block border-t border-slate-100 px-4 py-2.5 text-center text-xs font-semibold text-brand-700 transition hover:bg-slate-50 hover:text-brand-800">
+            Ver todas las notificaciones
+          </Link>
         </div>
       )}
     </div>

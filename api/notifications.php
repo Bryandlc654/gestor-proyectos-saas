@@ -41,6 +41,26 @@ switch ($_POST['action'] ?? 'list') {
         ]);
         exit;
 
+    case 'page':
+        // Historial completo (página /notifications): paginado y con filtros
+        $perPage = 25;
+        $category = (string)($_POST['category'] ?? '');
+        $category = preg_match('/^[a-z_]{1,30}$/', $category) ? $category : '';
+        $result = $repo->page($userId, (int)($_POST['page'] ?? 1), $perPage, ($_POST['filter'] ?? '') === 'unread', $category);
+        echo json_encode([
+            'success' => true,
+            'notifications' => array_map(static function (array $notification): array {
+                $notification['created_at_label'] = formatDate($notification['created_at'], true);
+                return $notification;
+            }, $result['items']),
+            'total' => $result['total'],
+            'unread' => $result['unread'],
+            'categories' => $result['categories'],
+            'page' => max(1, (int)($_POST['page'] ?? 1)),
+            'per_page' => $perPage,
+        ]);
+        exit;
+
     case 'mark_read':
         $id = (int)($_POST['notification_id'] ?? 0);
         echo json_encode([
