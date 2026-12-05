@@ -40,6 +40,126 @@ final class TaskRepository
         return $projectId === false ? null : (int)$projectId;
     }
 
+    /** True si la tarea existe y no tiene proyecto (tarea general de agencia). */
+    public function isGeneral(int $taskId): bool
+    {
+        $stmt = $this->db->prepare("SELECT 1 FROM tasks WHERE id = ? AND project_id IS NULL");
+        $stmt->execute([$taskId]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /** Tarea sin proyecto creada desde el módulo de Tareas: pertenece a la agencia de quien la crea. */
+    public function createGeneral(int $agencyId, int $createdBy, string $title, string $description, string $priority, ?int $assignedUserId, ?string $dueDate, ?string $startDate = null): int
+    {
+        $defaultStatus = 'pendiente';
+        foreach ($this->statuses($agencyId) as $status) {
+            if ($status['kind'] === 'open') {
+                $defaultStatus = $status['key'];
+                break;
+            }
+        }
+
+        $next = $this->nextSortOrder(null, $defaultStatus);
+        $stmt = $this->db->prepare("
+            INSERT INTO tasks (project_id, agency_id, created_by, parent_task_id, title, description, priority, start_date, due_date, is_milestone, status, sort_order, assigned_user_id)
+            VALUES (NULL, ?, ?, NULL, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+        ");
+        $stmt->execute([$agencyId, $createdBy, $title, $description, $priority, $startDate, $dueDate, $defaultStatus, $next, $assignedUserId]);
+        $taskId = (int)$this->db->lastInsertId();
+        if ($assignedUserId !== null) {
+            $this->db->prepare("INSERT IGNORE INTO task_assignees (task_id, user_id, position) VALUES (?, ?, 0)")->execute([$taskId, $assignedUserId]);
+        }
+        return $taskId;
+    }
+
+    /**
+     * Condición SQL (alias `t`) de las tareas sin proyecto que puede ver un usuario: las de su agencia que
+     * creó o tiene asignadas; los administradores ven todas las de su agencia. Los clientes, ninguna.
+     *
+     * @return array{0: string, 1: list<int>}
+     */
+    public function generalVisibilitySql(int $agencyId, int $userId, string $role): array
+    {
+        if ($agencyId <= 0 || $role === 'cliente') {
+            return ['0 = 1', []];
+        }
+        if ($role === 'admin') {
+            return ['(t.project_id IS NULL AND t.agency_id = ?)', [$agencyId]];
+        }
+        return [
+            '(t.project_id IS NULL AND t.agency_id = ? AND (t.created_by = ? OR EXISTS (SELECT 1 FROM task_assignees gta WHERE gta.task_id = t.id AND gta.user_id = ?)))',
+            [$agencyId, $userId, $userId],
+        ];
+    }
+
+    /** Tarea sin proyecto visible para el usuario (null si no existe, tiene proyecto o no puede verla). */
+    public function findVisibleGeneral(int $taskId, int $agencyId, int $userId, string $role): ?array
+    {
+        [$visibility, $params] = $this->generalVisibilitySql($agencyId, $userId, $role);
+        $stmt = $this->db->prepare("
+            SELECT t.*, COALESCE(au.name, t.assigned_to) AS assigned_to
+            FROM tasks t
+            LEFT JOIN users au ON au.id = t.assigned_user_id
+            WHERE t.id = ? AND {$visibility}
+        ");
+        $stmt->execute([$taskId, ...$params]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Pasa una tarea sin proyecto a un proyecto. Si su estado no existe en la agencia dueña del proyecto
+     * (proyecto compartido por otra agencia), vuelve a la primera columna abierta. Devuelve el estado final.
+     */
+    public function assignProject(int $taskId, int $projectId): ?string
+    {
+        $stmt = $this->db->prepare("SELECT status FROM tasks WHERE id = ? AND project_id IS NULL");
+        $stmt->execute([$taskId]);
+        $current = $stmt->fetchColumn();
+        if ($current === false) {
+            return null;
+        }
+
+        $agencyId = $this->projectAgencyId($projectId);
+        $status = (string)$current;
+        if (!$this->statusExists($agencyId, $status)) {
+            $status = 'pendiente';
+            foreach ($this->statuses($agencyId) as $option) {
+                if ($option['kind'] === 'open') {
+                    $status = $option['key'];
+                    break;
+                }
+            }
+        }
+
+        $this->db->prepare("UPDATE tasks SET project_id = ?, agency_id = NULL, status = ?, sort_order = ? WHERE id = ? AND project_id IS NULL")
+            ->execute([$projectId, $status, $this->nextSortOrder($projectId, $status), $taskId]);
+
+        return $status;
+    }
+
+    /** Solo quien creó la tarea general o un administrador de la agencia puede eliminarla. */
+    public function canDeleteGeneral(array $task, int $userId, string $role): bool
+    {
+        return $role === 'admin' || (int)($task['created_by'] ?? 0) === $userId;
+    }
+
+    /** Nombre del usuario si es miembro (no cliente) de la agencia: responsables válidos de una tarea general. */
+    public function agencyMemberName(int $userId, int $agencyId): ?string
+    {
+        $stmt = $this->db->prepare("SELECT name FROM users WHERE id = ? AND agency_id = ? AND role <> 'cliente'");
+        $stmt->execute([$userId, $agencyId]);
+        $name = $stmt->fetchColumn();
+        return $name === false ? null : (string)$name;
+    }
+
+    /** @return list<array{id: int, name: string}> Miembros (no clientes) de la agencia */
+    public function agencyMembers(int $agencyId): array
+    {
+        $stmt = $this->db->prepare("SELECT id, name FROM users WHERE agency_id = ? AND role <> 'cliente' ORDER BY name ASC");
+        $stmt->execute([$agencyId]);
+        return array_map(static fn(array $row): array => ['id' => (int)$row['id'], 'name' => (string)$row['name']], $stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
+
     public function create(int $projectId, string $title, string $description, string $priority, ?int $assignedUserId, ?string $dueDate, ?int $parentTaskId = null, ?string $startDate = null, bool $isMilestone = false): int
     {
         $agencyId = (int)$this->db->query("SELECT agency_id FROM projects WHERE id = " . (int)$projectId)->fetchColumn();
@@ -71,10 +191,10 @@ final class TaskRepository
      * @param list<int> $userIds Ya validados como miembros del proyecto, en el orden elegido
      * @return list<int> Responsables nuevos (no estaban antes), para avisarles
      */
-    public function setAssignees(int $taskId, int $projectId, array $userIds): array
+    public function setAssignees(int $taskId, ?int $projectId, array $userIds): array
     {
         $userIds = array_values(array_unique(array_filter(array_map('intval', $userIds), static fn(int $id): bool => $id > 0)));
-        $owner = $this->db->prepare("SELECT 1 FROM tasks WHERE id = ? AND project_id = ?");
+        $owner = $this->db->prepare("SELECT 1 FROM tasks WHERE id = ? AND project_id <=> ?");
         $owner->execute([$taskId, $projectId]);
         if ($owner->fetchColumn() === false) {
             return [];
@@ -89,7 +209,7 @@ final class TaskRepository
         foreach ($userIds as $position => $userId) {
             $insert->execute([$taskId, $userId, $position]);
         }
-        $this->db->prepare("UPDATE tasks SET assigned_user_id = ?, assigned_to = NULL WHERE id = ? AND project_id = ?")
+        $this->db->prepare("UPDATE tasks SET assigned_user_id = ?, assigned_to = NULL WHERE id = ? AND project_id <=> ?")
             ->execute([$userIds[0] ?? null, $taskId, $projectId]);
 
         return array_values(array_diff($userIds, $before));
@@ -124,25 +244,25 @@ final class TaskRepository
     }
 
     // Al guardar se limpia el responsable heredado en texto (assigned_to): manda assigned_user_id
-    public function update(int $taskId, int $projectId, string $title, string $description, string $priority, string $status, ?int $assignedUserId, ?string $dueDate, ?string $startDate = null, bool $isMilestone = false): void
+    public function update(int $taskId, ?int $projectId, string $title, string $description, string $priority, string $status, ?int $assignedUserId, ?string $dueDate, ?string $startDate = null, bool $isMilestone = false): void
     {
         $stmt = $this->db->prepare("
             UPDATE tasks
             SET title = ?, description = ?, priority = ?, status = ?, assigned_user_id = ?, assigned_to = NULL, start_date = ?, due_date = ?, is_milestone = ?
-            WHERE id = ? AND project_id = ?
+            WHERE id = ? AND project_id <=> ?
         ");
         $stmt->execute([$title, $description, $priority, $status, $assignedUserId, $startDate, $dueDate, $isMilestone ? 1 : 0, $taskId, $projectId]);
     }
 
-    public function reschedule(int $taskId, int $projectId, string $startDate, string $dueDate): void
+    public function reschedule(int $taskId, ?int $projectId, string $startDate, string $dueDate): void
     {
-        $this->db->prepare('UPDATE tasks SET start_date = ?, due_date = ? WHERE id = ? AND project_id = ?')
+        $this->db->prepare('UPDATE tasks SET start_date = ?, due_date = ? WHERE id = ? AND project_id <=> ?')
             ->execute([$startDate, $dueDate, $taskId, $projectId]);
     }
 
-    public function updateStatus(int $taskId, int $projectId, string $status): void
+    public function updateStatus(int $taskId, ?int $projectId, string $status): void
     {
-        $this->db->prepare("UPDATE tasks SET status = ?, sort_order = ? WHERE id = ? AND project_id = ?")
+        $this->db->prepare("UPDATE tasks SET status = ?, sort_order = ? WHERE id = ? AND project_id <=> ?")
             ->execute([$status, $this->nextSortOrder($projectId, $status), $taskId, $projectId]);
     }
 
@@ -151,9 +271,11 @@ final class TaskRepository
      *
      * @param array<int|string> $orderedIds
      */
-    public function reorder(int $projectId, int $taskId, string $status, array $orderedIds): void
+    public function reorder(?int $projectId, int $taskId, string $status, array $orderedIds): void
     {
-        $agencyId = (int)$this->db->query("SELECT agency_id FROM projects WHERE id = " . (int)$projectId)->fetchColumn();
+        $agencyId = $projectId !== null
+            ? (int)$this->db->query("SELECT agency_id FROM projects WHERE id = " . (int)$projectId)->fetchColumn()
+            : (int)$this->db->query("SELECT agency_id FROM tasks WHERE id = " . (int)$taskId)->fetchColumn();
         if (!$this->statusExists($agencyId, $status)) {
             return;
         }
@@ -167,7 +289,7 @@ final class TaskRepository
         try {
             $update = $this->db->prepare("
                 UPDATE tasks SET status = ?, sort_order = ?
-                WHERE id = ? AND project_id = ?
+                WHERE id = ? AND project_id <=> ?
             ");
             foreach ($ids as $index => $id) {
                 $update->execute([$status, $index + 1, $id, $projectId]);
@@ -179,23 +301,23 @@ final class TaskRepository
         }
     }
 
-    private function nextSortOrder(int $projectId, string $status): int
+    private function nextSortOrder(?int $projectId, string $status): int
     {
         $stmt = $this->db->prepare("
             SELECT COALESCE(MAX(sort_order), 0) + 1 FROM tasks
-            WHERE project_id = ? AND status = ?
+            WHERE project_id <=> ? AND status = ?
         ");
         $stmt->execute([$projectId, $status]);
         return (int)$stmt->fetchColumn();
     }
 
-    public function delete(int $taskId, int $projectId): void
+    public function delete(int $taskId, ?int $projectId): void
     {
         // El borrado en cascada elimina subtareas, adjuntos y comentarios en la BD, pero no los archivos:
         // se recogen antes para borrarlos del disco (si no, las imágenes seguirían accesibles por URL).
         $storedFiles = $this->storedFilesForTaskTree($taskId, $projectId);
 
-        $this->db->prepare("DELETE FROM tasks WHERE id = ? AND project_id = ?")
+        $this->db->prepare("DELETE FROM tasks WHERE id = ? AND project_id <=> ?")
             ->execute([$taskId, $projectId]);
 
         $uploadDir = dirname(__DIR__, 2) . '/uploads/';
@@ -208,11 +330,11 @@ final class TaskRepository
     }
 
     /** @return string[] Archivos de la tarea y de todas sus subtareas (adjuntos e imágenes de comentarios). */
-    private function storedFilesForTaskTree(int $taskId, int $projectId): array
+    private function storedFilesForTaskTree(int $taskId, ?int $projectId): array
     {
         $ids = [$taskId];
         $frontier = [$taskId];
-        $children = $this->db->prepare("SELECT id FROM tasks WHERE parent_task_id = ? AND project_id = ?");
+        $children = $this->db->prepare("SELECT id FROM tasks WHERE parent_task_id = ? AND project_id <=> ?");
         while ($frontier !== [] && count($ids) < 5000) {
             $next = [];
             foreach ($frontier as $parentId) {
@@ -228,22 +350,22 @@ final class TaskRepository
         }
 
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        $files = $this->db->prepare("SELECT stored_name FROM project_files WHERE project_id = ? AND task_id IN ($placeholders)");
+        $files = $this->db->prepare("SELECT stored_name FROM project_files WHERE project_id <=> ? AND task_id IN ($placeholders)");
         $files->execute([$projectId, ...$ids]);
-        $images = $this->db->prepare("SELECT image_path FROM comments WHERE project_id = ? AND image_path IS NOT NULL AND task_id IN ($placeholders)");
+        $images = $this->db->prepare("SELECT image_path FROM comments WHERE project_id <=> ? AND image_path IS NOT NULL AND task_id IN ($placeholders)");
         $images->execute([$projectId, ...$ids]);
 
         return array_map('strval', array_merge($files->fetchAll(PDO::FETCH_COLUMN), $images->fetchAll(PDO::FETCH_COLUMN)));
     }
 
     // Tarea con el nombre del responsable (o el texto heredado si aún no tiene usuario asignado)
-    public function find(int $taskId, int $projectId): ?array
+    public function find(int $taskId, ?int $projectId): ?array
     {
         $stmt = $this->db->prepare("
             SELECT t.*, COALESCE(au.name, t.assigned_to) AS assigned_to
             FROM tasks t
             LEFT JOIN users au ON au.id = t.assigned_user_id
-            WHERE t.id = ? AND t.project_id = ?
+            WHERE t.id = ? AND t.project_id <=> ?
         ");
         $stmt->execute([$taskId, $projectId]);
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
@@ -311,8 +433,11 @@ final class TaskRepository
     }
 
     /** @return array<int, array<string, mixed>> Dependencias que todavía no están completadas. */
-    public function unfinishedDependencies(int $taskId, int $projectId): array
+    public function unfinishedDependencies(int $taskId, ?int $projectId): array
     {
+        if ($projectId === null) {
+            return []; // Las tareas sin proyecto no tienen dependencias
+        }
         $doneKeys = $this->doneStatusKeys($projectId);
         $sql = "
             SELECT t.id, t.title, t.status

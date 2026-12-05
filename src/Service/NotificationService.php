@@ -83,7 +83,8 @@ final class NotificationService
         }
     }
 
-    public function notifyTaskAssignment(int $assigneeId, string $taskTitle, int $projectId, string $projectName): void
+    /** $projectId null: tarea general sin proyecto (el aviso enlaza al módulo de Tareas). */
+    public function notifyTaskAssignment(int $assigneeId, string $taskTitle, ?int $projectId, string $projectName): void
     {
         $assignee = $this->notifications->user($assigneeId);
         if ($assignee === null) {
@@ -94,8 +95,8 @@ final class NotificationService
             $assignee['agency_id'],
             'task.assigned',
             'Nueva tarea asignada',
-            'Te asignaron la tarea "' . $taskTitle . '" en ' . $projectName . '.',
-            '/project/' . $projectId,
+            'Te asignaron la tarea "' . $taskTitle . '"' . ($projectId !== null ? ' en ' . $projectName : '') . '.',
+            $projectId !== null ? '/project/' . $projectId : '/tasks',
             true
         );
     }
@@ -111,6 +112,33 @@ final class NotificationService
             $authorName . ' te mencionó en "' . $projectName . '"' . $extra . '.',
             '/project/' . $projectId . '#comments',
             true
+        );
+    }
+
+    public function notifyTicketMention(int $userId, int $agencyId, string $authorName, string $projectName, int $projectId, int $ticketId, string $ticketTitle): void
+    {
+        $this->notifyUser(
+            $userId,
+            $agencyId,
+            'ticket.mention',
+            'Te mencionaron en un ticket',
+            $authorName . ' te mencionó en el ticket #TK-' . $ticketId . ' "' . $ticketTitle . '" de "' . $projectName . '".',
+            '/project/' . $projectId . '?tab=conversacion&canal=tickets&ticket=' . $ticketId,
+            true
+        );
+    }
+
+    /** Mención en el chat: solo aviso en la app (sin correo, el chat es inmediato). */
+    public function notifyChatMention(int $userId, int $agencyId, string $authorName, string $where, int $channelId): void
+    {
+        $this->notifyUser(
+            $userId,
+            $agencyId,
+            'chat.mention',
+            'Te mencionaron en el chat',
+            $authorName . ' te mencionó en ' . $where . '.',
+            '/chat/' . $channelId,
+            false
         );
     }
 

@@ -43,12 +43,14 @@ export function TasksPage() {
   const [createDirty, setCreateDirty] = useState(false);
   const [createDefaults, setCreateDefaults] = useState<{ status?: string; projectId?: string }>({});
   const [createExtras, setCreateExtras] = useState<TaskExtrasValue>(EMPTY_EXTRAS);
+  // Proyecto elegido en el formulario de alta ('' = tarea general sin proyecto)
+  const [createProjectId, setCreateProjectId] = useState('');
   const [expandedColumns, setExpandedColumns] = useState<Record<string, boolean>>({});
   const [showAllDoneList, setShowAllDoneList] = useState(false);
   const [draggingTaskId, setDraggingTaskId] = useState<number | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<string | null>(null);
   const [dragOverTaskId, setDragOverTaskId] = useState<number | null>(null);
-  const [detailTask, setDetailTask] = useState<{ id: number; projectId: number; projectName: string } | null>(null);
+  const [detailTask, setDetailTask] = useState<{ id: number; projectId: number | null; projectName: string | null } | null>(null);
   const toast = useToast();
   const confirm = useConfirm();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -59,6 +61,8 @@ export function TasksPage() {
 
   const openCreate = (defaults: { status?: string; projectId?: string } = {}) => {
     setCreateDefaults(defaults);
+    const defaultProject = defaults.projectId ?? projectId;
+    setCreateProjectId(defaultProject === 'none' ? '' : defaultProject);
     setCreateDirty(false);
     setCreateExtras(EMPTY_EXTRAS);
     setShowCreate(true);
@@ -96,8 +100,8 @@ export function TasksPage() {
   };
 
   const updateStatus = useMutation({
-    mutationFn: ({ taskId, nextStatus, taskProjectId }: { taskId: number; nextStatus: string; taskProjectId: number; silent?: boolean }) =>
-      apiPost<{ success: boolean }>('tasks.php', { action: 'update_status', project_id: taskProjectId, task_id: taskId, status: nextStatus }),
+    mutationFn: ({ taskId, nextStatus, taskProjectId }: { taskId: number; nextStatus: string; taskProjectId: number | null; silent?: boolean }) =>
+      apiPost<{ success: boolean }>('tasks.php', { action: 'update_status', project_id: taskProjectId ?? '', task_id: taskId, status: nextStatus }),
     onMutate: async ({ taskId, nextStatus }) => {
       await queryClient.cancelQueries({ queryKey: ['tasks'] });
       const previous = queryClient.getQueriesData<TasksResponse>({ queryKey: ['tasks'] });
@@ -141,7 +145,7 @@ export function TasksPage() {
     mutationFn: async (body: Record<string, string>) => {
       const result = await apiPost<{ success: boolean; id: number }>('tasks.php', { action: 'create', ...body });
       // La tarea ya existe: los extras que fallen se avisan, pero no deshacen la creación.
-      const failed = extrasCount(createExtras) > 0 ? await saveTaskExtras(Number(body.project_id), result.id, createExtras) : [];
+      const failed = body.project_id && extrasCount(createExtras) > 0 ? await saveTaskExtras(Number(body.project_id), result.id, createExtras) : [];
       return { failed };
     },
     onSuccess: ({ failed }) => {
@@ -190,10 +194,10 @@ export function TasksPage() {
   });
 
   const reorderTask = useMutation({
-    mutationFn: ({ taskId, projectId: taskProjectId, status, orderedIds }: { taskId: number; projectId: number; status: string; orderedIds: number[] }) =>
+    mutationFn: ({ taskId, projectId: taskProjectId, status, orderedIds }: { taskId: number; projectId: number | null; status: string; orderedIds: number[] }) =>
       apiPostRoot<{ success: boolean }>('/api/tasks.php', {
         action: 'reorder',
-        project_id: taskProjectId,
+        project_id: taskProjectId ?? '',
         task_id: taskId,
         status,
         ordered_ids: JSON.stringify(orderedIds),
@@ -250,15 +254,17 @@ export function TasksPage() {
         agencies.set(agencyId, agency);
       }
       agency.tasks.push(task);
-      let project = agency.projects.get(task.projectId);
+      // Las tareas sin proyecto se agrupan en "Sin proyecto" (id 0), al final de la agencia.
+      const groupId = task.projectId ?? 0;
+      let project = agency.projects.get(groupId);
       if (!project) {
-        project = { id: task.projectId, name: task.projectName, color: task.projectColor, tasks: [] };
-        agency.projects.set(task.projectId, project);
+        project = { id: groupId, name: task.projectName ?? 'Sin proyecto', color: task.projectColor, tasks: [] };
+        agency.projects.set(groupId, project);
       }
       project.tasks.push(task);
     });
     return Array.from(agencies.values())
-      .map((agency) => ({ ...agency, projects: Array.from(agency.projects.values()).sort((a, b) => a.name.localeCompare(b.name, 'es')) }))
+      .map((agency) => ({ ...agency, projects: Array.from(agency.projects.values()).sort((a, b) => (a.id === 0 ? 1 : 0) - (b.id === 0 ? 1 : 0) || a.name.localeCompare(b.name, 'es')) }))
       .sort((a, b) => a.name.localeCompare(b.name, 'es'));
   })();
   const multipleAgencies = agencyGroups.length > 1;
@@ -327,8 +333,8 @@ export function TasksPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented label="Vista" value={view} onChange={setView} options={[{ key: 'kanban', label: 'Tablero' }, { key: 'list', label: 'Lista' }]} />
-          <ExportButton url={`/export.php?type=tasks&format=csv${projectId ? `&project_id=${projectId}` : ''}`} format="csv" className={`${cleanButtonClass('ghost', 'sm')} hidden sm:inline-flex`} title="Exportar tareas a CSV">CSV</ExportButton>
-          <ExportButton url={`/export.php?type=tasks&format=pdf${projectId ? `&project_id=${projectId}` : ''}`} format="pdf" className={`${cleanButtonClass('ghost', 'sm')} hidden sm:inline-flex`} title="Exportar tareas a PDF">PDF</ExportButton>
+          <ExportButton url={`/export.php?type=tasks&format=csv${projectId && projectId !== 'none' ? `&project_id=${projectId}` : ''}`} format="csv" className={`${cleanButtonClass('ghost', 'sm')} hidden sm:inline-flex`} title="Exportar tareas a CSV">CSV</ExportButton>
+          <ExportButton url={`/export.php?type=tasks&format=pdf${projectId && projectId !== 'none' ? `&project_id=${projectId}` : ''}`} format="pdf" className={`${cleanButtonClass('ghost', 'sm')} hidden sm:inline-flex`} title="Exportar tareas a PDF">PDF</ExportButton>
           <CleanButton
             variant="secondary"
             icon={<Check className="h-4 w-4" />}
@@ -354,7 +360,7 @@ export function TasksPage() {
             <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 text-[11px] font-medium text-slate-500">/</kbd>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:items-center">
-            <Select value={projectId} onChange={(event) => setProjectId(event.target.value)} aria-label="Filtrar por proyecto" className={filterSelect}><option value="">Todos los proyectos</option>{data?.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</Select>
+            <Select value={projectId} onChange={(event) => setProjectId(event.target.value)} aria-label="Filtrar por proyecto" className={filterSelect}><option value="">Todos los proyectos</option>{data?.canCreateWithoutProject && <option value="none">Sin proyecto</option>}{data?.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</Select>
             <Select value={priority} onChange={(event) => setPriority(event.target.value)} aria-label="Filtrar por prioridad" className={filterSelect}><option value="todas">Todas las prioridades</option><option value="urgente">Urgente</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></Select>
             <Select value={assigned} onChange={(event) => setAssigned(event.target.value)} aria-label="Filtrar por responsable" className={filterSelect}><option value="todos">Todos los miembros</option><option value="sin_asignar">Sin asignar</option>{data?.collaborators.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</Select>
           </div>
@@ -458,10 +464,17 @@ export function TasksPage() {
                               <GripVertical className="h-3.5 w-3.5" />
                             </span>
                           )}
-                          <Link to={`/projects/${task.projectId}`} draggable={false} className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-brand-600" title={task.projectName}>
-                            <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full" style={{ backgroundColor: task.projectColor }} />
-                            <span className="truncate">{task.projectName}</span>
-                          </Link>
+                          {task.projectId !== null ? (
+                            <Link to={`/projects/${task.projectId}`} draggable={false} className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-brand-600" title={task.projectName ?? undefined}>
+                              <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full" style={{ backgroundColor: task.projectColor }} />
+                              <span className="truncate">{task.projectName}</span>
+                            </Link>
+                          ) : (
+                            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-400">
+                              <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full" style={{ backgroundColor: task.projectColor }} />
+                              <span className="truncate">Sin proyecto</span>
+                            </span>
+                          )}
                         </div>
                         <span className="inline-flex flex-shrink-0 items-center gap-1 text-xs capitalize text-slate-500" title={`Prioridad ${task.priority}`}>
                           <span className={`h-1.5 w-1.5 rounded-full ${PRIORITY_DOTS[task.priority] ?? PRIORITY_DOTS.baja}`} />
@@ -510,7 +523,7 @@ export function TasksPage() {
                               </Select>
                             </div>
                           ) : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{task.statusLabel}</span>}
-                          <Link to={`/projects/${task.projectId}`} className="rounded-full p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-900" title="Ver en proyecto"><ExternalLink className="h-3.5 w-3.5" /></Link>
+                          {task.projectId !== null && <Link to={`/projects/${task.projectId}`} className="rounded-full p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-900" title="Ver en proyecto"><ExternalLink className="h-3.5 w-3.5" /></Link>}
                         </div>
                       </div>
                     </article>
@@ -574,7 +587,7 @@ export function TasksPage() {
                                 <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-slate-600">{project.tasks.length} tarea{project.tasks.length === 1 ? '' : 's'}</span>
                                 <div className="hidden w-24 sm:block"><div className="flex items-center gap-1.5"><div className="h-1 flex-1 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-brand-500" style={{ width: `${progress}%` }} /></div><span className="text-xs font-semibold tabular-nums text-slate-500">{progress}%</span></div></div>
                                 {!multipleAgencies && <span className="text-xs text-slate-500">· {agency.name}</span>}
-                                <button type="button" onClick={() => openCreate({ projectId: String(project.id) })} className="ml-auto flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white hover:text-slate-900" title={`Nueva tarea en ${project.name}`}><Plus className="h-3.5 w-3.5" /></button>
+                                <button type="button" onClick={() => openCreate({ projectId: project.id > 0 ? String(project.id) : '' })} className="ml-auto flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white hover:text-slate-900" title={project.id > 0 ? `Nueva tarea en ${project.name}` : 'Nueva tarea sin proyecto'}><Plus className="h-3.5 w-3.5" /></button>
                               </div>
                             </td>
                           </tr>
@@ -602,7 +615,7 @@ export function TasksPage() {
                                   </div>
                                 ) : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{task.statusLabel}</span>}
                               </td>
-                              <td className="whitespace-nowrap px-5 py-3 text-right"><Link to={`/projects/${task.projectId}`} className="inline-flex rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-900" title="Ver en proyecto"><ExternalLink className="h-3.5 w-3.5" /></Link></td>
+                              <td className="whitespace-nowrap px-5 py-3 text-right">{task.projectId !== null && <Link to={`/projects/${task.projectId}`} className="inline-flex rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-900" title="Ver en proyecto"><ExternalLink className="h-3.5 w-3.5" /></Link>}</td>
                             </tr>
                           ))}
                         </Fragment>
@@ -659,7 +672,9 @@ export function TasksPage() {
           projectId={detailTask.projectId}
           projectName={detailTask.projectName}
           statuses={data.statuses}
-          assignees={data.collaborators}
+          assignees={detailTask.projectId === null ? (data.agencyMembers ?? []) : data.collaborators}
+          projects={data.projects}
+          onProjectAssigned={(newProjectId, newProjectName) => setDetailTask((current) => current ? { ...current, projectId: newProjectId, projectName: newProjectName } : current)}
           taskIds={(view === 'list' ? listTasks : quickFilteredTasks).map((task) => task.id)}
           onClose={() => setDetailTask(null)}
           onChanged={refresh}
@@ -672,7 +687,7 @@ export function TasksPage() {
           onClose={() => void closeCreate()}
           icon={<Plus className="h-4 w-4" />}
           title="Nueva tarea"
-          description="Añádela directamente a uno de tus proyectos"
+          description={data?.canCreateWithoutProject ? 'Asígnala a un proyecto o déjala como tarea general' : 'Añádela directamente a uno de tus proyectos'}
           footer={(
             <>
               <CleanButton variant="ghost" onClick={() => void closeCreate()}>Cancelar</CleanButton>
@@ -692,9 +707,9 @@ export function TasksPage() {
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-[1fr_1.4fr]">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-slate-900">Proyecto *</label>
-                  <Select name="project_id" required defaultValue={createDefaults.projectId ?? projectId} className="h-9 w-full">
-                    <option value="">Selecciona un proyecto…</option>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-900">Proyecto{data?.canCreateWithoutProject ? '' : ' *'}</label>
+                  <Select name="project_id" required={!data?.canCreateWithoutProject} value={createProjectId} onChange={(event) => setCreateProjectId(event.target.value)} className="h-9 w-full">
+                    <option value="">{data?.canCreateWithoutProject ? 'Sin proyecto (tarea general)' : 'Selecciona un proyecto…'}</option>
                     {data?.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
                   </Select>
                 </div>
@@ -726,7 +741,9 @@ export function TasksPage() {
               </div>
             </div>
             <div className="border-t border-slate-100 pt-5">
-              <TaskExtras value={createExtras} onChange={(value) => { setCreateExtras(value); setCreateDirty(true); }} onError={(message) => toast(message, 'error')} />
+              {createProjectId
+                ? <TaskExtras value={createExtras} onChange={(value) => { setCreateExtras(value); setCreateDirty(true); }} onError={(message) => toast(message, 'error')} />
+                : <p className="text-xs text-slate-500">Las checklists, archivos y enlaces están disponibles en tareas con proyecto.</p>}
             </div>
             {createTask.isError && <ErrorState message={createTask.error instanceof Error ? createTask.error.message : 'No se pudo crear la tarea.'} />}
           </form>

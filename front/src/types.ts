@@ -128,8 +128,9 @@ export interface Task {
   priority: string;
   dueDate: string | null;
   createdAt?: string;
-  projectId: number;
-  projectName: string;
+  /** null: tarea general sin proyecto (creada desde el módulo de Tareas) */
+  projectId: number | null;
+  projectName: string | null;
   projectColor: string;
   agencyId?: number;
   agencyName?: string;
@@ -215,6 +216,9 @@ export interface TasksResponse {
   statuses: TaskStatus[];
   statusCounts: Record<string, number>;
   collaborators: Array<{ id: number; name: string }>;
+  /** Responsables posibles de una tarea sin proyecto */
+  agencyMembers?: Array<{ id: number; name: string }>;
+  canCreateWithoutProject?: boolean;
   projects: Array<{ id: number; name: string; color: string }>;
 }
 
@@ -804,11 +808,11 @@ export interface ApiTokensData {
 }
 
 export interface ProjectTabsData {
-  comments: Array<{ id: number; parentId: number | null; taskId: number | null; taskTitle: string | null; userId: number | null; content: string; imagePath: string | null; user: string; avatarUrl: string | null; createdAt: string }>;
+  comments: Array<{ id: number; parentId: number | null; taskId: number | null; taskTitle: string | null; userId: number | null; content: string; /** HTML seguro para mostrar */ html?: string; format?: 'text' | 'html'; imagePath: string | null; user: string; avatarUrl: string | null; createdAt: string; /** Última edición (null si no se editó) */ editedAt?: string | null }>;
   files: Array<{ id: number; name: string; size: number; type: string; user: string | null; userId?: number | null; folderId?: number | null; taskId?: number | null; taskTitle?: string | null; createdAt: string; downloadUrl: string; previewUrl?: string | null }>;
   folders: Array<{ id: number; name: string; color: string | null }>;
   links: Array<{ id: number; title: string; url: string; createdAt: string; taskId?: number | null; taskTitle?: string | null }>;
-  tickets: Array<{ id: number; title: string; description: string; priority: string; status: string; user: string | null; createdAt: string; externalSource: string | null; externalRequesterName: string | null; externalUrl: string | null; repliesCount: number }>;
+  tickets: Array<{ id: number; title: string; description: string; /** HTML seguro para mostrar */ descriptionHtml?: string; priority: string; status: string; user: string | null; createdAt: string; externalSource: string | null; externalRequesterName: string | null; externalUrl: string | null; repliesCount: number; descriptionEditedAt?: string | null; canEdit?: boolean }>;
   checklists: Array<{
     id: number;
     title: string;

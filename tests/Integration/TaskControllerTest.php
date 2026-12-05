@@ -153,4 +153,135 @@ final class TaskControllerTest extends DatabaseTestCase
         $this->assertFalse($res['success']);
         $this->assertSame('El responsable debe ser miembro del proyecto', $res['message']);
     }
+    // --- Tareas sin proyecto (creadas desde el módulo de Tareas) ---
+
+    private function generalTask(int $agencyId, int $createdBy, string $title = 'General'): int
+    {
+        return (new TaskRepository(static::$db))->createGeneral($agencyId, $createdBy, $title, '', 'media', null, null);
+    }
+
+    public function testGeneralTaskIsVisibleToCreatorAssigneesAndAdminOnly(): void
+    {
+        $repo = new TaskRepository(static::$db);
+        $taskId = $this->generalTask(1, 2);
+
+        $this->assertNull(static::$db->query("SELECT project_id FROM tasks WHERE id = {$taskId}")->fetchColumn());
+        $this->assertNotNull($repo->findVisibleGeneral($taskId, 1, 2, 'project_manager'), 'Su creador la ve');
+        $this->assertNotNull($repo->findVisibleGeneral($taskId, 1, 1, 'admin'), 'El admin de la agencia la ve');
+        $this->assertNull($repo->findVisibleGeneral($taskId, 1, 3, 'colaborador'), 'Otro colaborador no la ve');
+        $this->assertNull($repo->findVisibleGeneral($taskId, 1, 4, 'cliente'), 'Un cliente no la ve');
+        $this->assertNull($repo->findVisibleGeneral($taskId, 2, 5, 'admin'), 'El admin de otra agencia no la ve');
+
+        $repo->setAssignees($taskId, null, [3]);
+        $this->assertNotNull($repo->findVisibleGeneral($taskId, 1, 3, 'colaborador'), 'Al asignarla, el responsable la ve');
+    }
+
+    public function testCreatorEditsAndCompletesGeneralTask(): void
+    {
+        $taskId = $this->generalTask(1, 2);
+        $pm = self::PM + ['agency_id' => 1];
+
+        [$status, $res] = $this->call($pm, ['action' => 'get_detail', 'task_id' => $taskId]);
+        $this->assertSame(200, $status);
+        $this->assertTrue($res['general']);
+        $this->assertTrue($res['permissions']['can_delete']);
+
+        [$status] = $this->call($pm, ['action' => 'update', 'task_id' => $taskId, 'title' => 'Renombrada', 'assigned_user_ids' => '3']);
+        $this->assertSame(200, $status);
+        [$status] = $this->call($pm, ['action' => 'update_status', 'task_id' => $taskId, 'status' => 'completada']);
+        $this->assertSame(200, $status);
+
+        $row = static::$db->query("SELECT title, status, assigned_user_id, project_id FROM tasks WHERE id = {$taskId}")->fetch();
+        $this->assertSame(['title' => 'Renombrada', 'status' => 'completada', 'assigned_user_id' => 3, 'project_id' => null], $row);
+    }
+
+    public function testGeneralTaskRejectsAssigneeOutsideAgency(): void
+    {
+        $taskId = $this->generalTask(1, 2);
+
+        [, $res] = $this->call(self::PM + ['agency_id' => 1], ['action' => 'update', 'task_id' => $taskId, 'title' => 'X', 'assigned_user_ids' => '6']);
+
+        $this->assertFalse($res['success']);
+        $this->assertSame('El responsable debe ser miembro de la agencia', $res['message']);
+    }
+
+    public function testOthersCannotTouchGeneralTask(): void
+    {
+        $taskId = $this->generalTask(1, 2);
+
+        [$status] = $this->call(self::COLABORADOR + ['agency_id' => 1], ['action' => 'update_status', 'task_id' => $taskId, 'status' => 'completada']);
+        $this->assertSame(403, $status);
+        [$status] = $this->call(self::ADMIN_B + ['agency_id' => 2], ['action' => 'delete', 'task_id' => $taskId]);
+        $this->assertSame(403, $status);
+        // Pasar un proyecto propio no da acceso a la tarea general
+        $this->call(self::ADMIN_B + ['agency_id' => 2], ['action' => 'update_status', 'project_id' => 3, 'task_id' => $taskId, 'status' => 'completada']);
+
+        $this->assertSame('pendiente', static::$db->query("SELECT status FROM tasks WHERE id = {$taskId}")->fetchColumn());
+    }
+
+    public function testAssigneeCanEditButNotDeleteGeneralTask(): void
+    {
+        $taskId = $this->generalTask(1, 2);
+        (new TaskRepository(static::$db))->setAssignees($taskId, null, [3]);
+        $colaborador = self::COLABORADOR + ['agency_id' => 1];
+
+        [$status] = $this->call($colaborador, ['action' => 'update_status', 'task_id' => $taskId, 'status' => 'en_progreso']);
+        $this->assertSame(200, $status);
+        [$status] = $this->call($colaborador, ['action' => 'delete', 'task_id' => $taskId]);
+        $this->assertSame(403, $status);
+        [$status] = $this->call(self::ADMIN + ['agency_id' => 1], ['action' => 'delete', 'task_id' => $taskId]);
+        $this->assertSame(200, $status);
+        $this->assertFalse(static::$db->query("SELECT id FROM tasks WHERE id = {$taskId}")->fetchColumn());
+    }
+
+    public function testCreateFromProjectViewStillRequiresProject(): void
+    {
+        [$status] = $this->call(self::ADMIN + ['agency_id' => 1], ['action' => 'create', 'title' => 'Sin proyecto']);
+
+        $this->assertSame(403, $status);
+    }
+    public function testAssignsProjectToGeneralTask(): void
+    {
+        $taskId = $this->generalTask(1, 2, 'Para mover');
+        (new TaskRepository(static::$db))->setAssignees($taskId, null, [3]);
+
+        [$status, $res] = $this->call(self::PM + ['agency_id' => 1], ['action' => 'assign_project', 'task_id' => $taskId, 'target_project_id' => 2]);
+
+        $this->assertSame(200, $status);
+        $this->assertSame(2, $res['project_id']);
+        $row = static::$db->query("SELECT project_id, agency_id FROM tasks WHERE id = {$taskId}")->fetch();
+        $this->assertSame(['project_id' => 2, 'agency_id' => null], $row);
+
+        // Ya es una tarea del proyecto: se gestiona con los permisos del proyecto y no se puede volver a mover
+        [$status] = $this->call(self::COLABORADOR + ['agency_id' => 1], ['action' => 'get_detail', 'task_id' => $taskId]);
+        $this->assertSame(200, $status);
+        [, $res] = $this->call(self::PM + ['agency_id' => 1], ['action' => 'assign_project', 'task_id' => $taskId, 'target_project_id' => 1]);
+        $this->assertFalse($res['success']);
+        $this->assertSame(2, (int)static::$db->query("SELECT project_id FROM tasks WHERE id = {$taskId}")->fetchColumn());
+    }
+
+    public function testAssignProjectRejectsAssigneeOutsideProject(): void
+    {
+        static::$db->exec("INSERT INTO users (id, agency_id, name, email, role, password) VALUES (70, 1, 'Eva Externa', 'eva@demo.com', 'colaborador', 'x')");
+        $taskId = $this->generalTask(1, 1);
+        (new TaskRepository(static::$db))->setAssignees($taskId, null, [70]);
+
+        [, $res] = $this->call(self::ADMIN + ['agency_id' => 1], ['action' => 'assign_project', 'task_id' => $taskId, 'target_project_id' => 1]);
+
+        $this->assertFalse($res['success']);
+        $this->assertStringContainsString('Eva Externa no es miembro del proyecto', $res['message']);
+        $this->assertNull(static::$db->query("SELECT project_id FROM tasks WHERE id = {$taskId}")->fetchColumn());
+    }
+
+    public function testCannotAssignGeneralTaskToForeignProjectOrSomeoneElsesTask(): void
+    {
+        $taskId = $this->generalTask(1, 2);
+
+        [$status] = $this->call(self::PM + ['agency_id' => 1], ['action' => 'assign_project', 'task_id' => $taskId, 'target_project_id' => 3]);
+        $this->assertSame(403, $status, 'El proyecto 3 es de otra agencia');
+        [, $res] = $this->call(self::COLABORADOR + ['agency_id' => 1], ['action' => 'assign_project', 'task_id' => $taskId, 'target_project_id' => 1]);
+        $this->assertFalse($res['success'], 'El colaborador no ve la tarea general de otro');
+
+        $this->assertNull(static::$db->query("SELECT project_id FROM tasks WHERE id = {$taskId}")->fetchColumn());
+    }
 }

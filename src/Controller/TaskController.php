@@ -11,6 +11,7 @@ use App\Repository\TaskRepository;
 use App\Security\Permissions;
 use App\Service\NotificationService;
 use App\Security\UrlValidator;
+use App\Support\CommentContent;
 use App\Support\Format;
 use App\Support\Html;
 
@@ -49,6 +50,7 @@ final class TaskController
             ->on('reschedule', $this->reschedule(...))
             ->on('add_dependency', $this->addDependency(...))
             ->on('remove_dependency', $this->removeDependency(...))
+            ->on('assign_project', $this->assignProject(...))
             ->on('get_detail', $this->detail(...));
     }
 
@@ -140,8 +142,8 @@ final class TaskController
 
     public function update(Request $request): array
     {
-        $projectId = $this->authorizeProject($request);
-        if (!$this->projects->canEditTasks($projectId, (int)$this->user['id'], $this->role())) {
+        $projectId = $this->authorizeScope($request);
+        if (!$this->canEditIn($projectId)) {
             throw HttpException::forbidden('No tienes permisos para editar esta tarea');
         }
 
@@ -190,8 +192,8 @@ final class TaskController
 
     public function updateStatus(Request $request): array
     {
-        $projectId = $this->authorizeProject($request);
-        if (!$this->projects->canChangeTaskStatus($projectId, (int)$this->user['id'], $this->role())) {
+        $projectId = $this->authorizeScope($request);
+        if (!$this->canEditIn($projectId)) {
             throw HttpException::forbidden('Tu acceso a este proyecto es de solo lectura');
         }
 
@@ -213,8 +215,8 @@ final class TaskController
 
     public function reorder(Request $request): array
     {
-        $projectId = $this->authorizeProject($request);
-        if (!$this->projects->canChangeTaskStatus($projectId, (int)$this->user['id'], $this->role())) {
+        $projectId = $this->authorizeScope($request);
+        if (!$this->canEditIn($projectId)) {
             throw HttpException::forbidden('Tu acceso a este proyecto es de solo lectura');
         }
 
@@ -235,6 +237,13 @@ final class TaskController
         }
         $this->assertCanComplete($taskId, $projectId, $status, (string)($before['status'] ?? ''));
 
+        if ($projectId === null) {
+            // Tareas generales: solo se reordenan las que el usuario puede ver.
+            $ordered = array_values(array_filter(
+                array_map('intval', $ordered),
+                fn(int $id): bool => $id === $taskId || $this->generalTask($id) !== null
+            ));
+        }
         $this->tasks->reorder($projectId, $taskId, $status, $ordered);
         $this->activity?->logByUser(
             (int)$this->user['id'],
@@ -248,8 +257,8 @@ final class TaskController
 
     public function reschedule(Request $request): array
     {
-        $projectId = $this->authorizeProject($request);
-        if (!$this->projects->canEditTasks($projectId, (int)$this->user['id'], $this->role())) {
+        $projectId = $this->authorizeScope($request);
+        if (!$this->canEditIn($projectId)) {
             throw HttpException::forbidden('No tienes permisos para reprogramar tareas');
         }
 
@@ -338,10 +347,64 @@ final class TaskController
         return ['success' => true, 'message' => 'Dependencia eliminada'];
     }
 
+    /**
+     * Asigna un proyecto a una tarea creada sin proyecto. Hace falta poder crear tareas en ese proyecto
+     * y que todos sus responsables sean miembros de él.
+     */
+    public function assignProject(Request $request): array
+    {
+        $taskId = $request->int('task_id');
+        $task = $taskId > 0 ? $this->generalTask($taskId) : null;
+        if ($task === null) {
+            throw HttpException::invalid('La tarea no existe o ya tiene proyecto');
+        }
+
+        $projectId = $request->int('target_project_id');
+        $userId = (int)$this->user['id'];
+        if ($projectId <= 0 || !$this->projects->canAccess($projectId, $userId, $this->role())) {
+            throw HttpException::forbidden('Acceso denegado al proyecto');
+        }
+        if (!$this->projects->canEditTasks($projectId, $userId, $this->role())) {
+            throw HttpException::forbidden('Tu nivel de acceso no permite crear tareas en ese proyecto');
+        }
+
+        $outside = [];
+        foreach ($this->tasks->assigneesFor([$taskId])[$taskId] ?? [] as $assignee) {
+            if ($this->projects->assigneeName((int)$assignee['id'], $projectId) === null) {
+                $outside[] = $assignee['name'];
+            }
+        }
+        if ($outside !== []) {
+            throw HttpException::invalid(
+                (count($outside) === 1 ? implode('', $outside) . ' no es miembro' : implode(', ', $outside) . ' no son miembros')
+                . ' del proyecto. Quítalos como responsables o añádelos al proyecto antes de moverla.'
+            );
+        }
+
+        $status = $this->tasks->assignProject($taskId, $projectId);
+        if ($status === null) {
+            throw HttpException::invalid('La tarea no existe o ya tiene proyecto');
+        }
+        $projectName = $this->projects->name($projectId) ?? 'el proyecto';
+        $this->activity?->logByUser($userId, $projectId, 'task.project_assigned', 'Asignó la tarea "' . $task['title'] . '" al proyecto ' . $projectName);
+
+        return [
+            'success' => true,
+            'message' => 'Tarea asignada a ' . $projectName,
+            'task_id' => $taskId,
+            'project_id' => $projectId,
+            'project_name' => $projectName,
+            'status' => $status,
+        ];
+    }
+
     public function delete(Request $request): array
     {
-        $projectId = $this->authorizeProject($request);
-        if (!$this->projects->canDeleteTasks($projectId, (int)$this->user['id'], $this->role())) {
+        $projectId = $this->authorizeScope($request);
+        $canDelete = $projectId === null
+            ? $this->tasks->canDeleteGeneral($this->generalTask($request->int('task_id')) ?? [], (int)$this->user['id'], $this->role())
+            : $this->projects->canDeleteTasks($projectId, (int)$this->user['id'], $this->role());
+        if (!$canDelete) {
             throw HttpException::forbidden('Solo los Administradores y Project Managers de la agencia dueña pueden eliminar tareas');
         }
 
@@ -360,7 +423,7 @@ final class TaskController
 
     public function detail(Request $request): array
     {
-        $projectId = $this->authorizeProject($request);
+        $projectId = $this->authorizeScope($request);
         $taskId = $request->int('task_id');
 
         $task = $this->tasks->find($taskId, $projectId);
@@ -370,6 +433,9 @@ final class TaskController
 
         $role = $this->role();
         $userId = (int)$this->user['id'];
+        if ($projectId === null) {
+            return $this->generalDetail($task);
+        }
         $context = $this->projects->accessContext($projectId, $userId, $role);
         $isGuest = (bool)($context['is_guest'] ?? false);
         $isClient = $role === Permissions::CLIENTE && !$isGuest;
@@ -456,6 +522,91 @@ final class TaskController
             throw HttpException::forbidden('Acceso denegado al proyecto');
         }
         return $projectId;
+    }
+
+    /**
+     * Como authorizeProject, pero admite tareas sin proyecto: devuelve null si la tarea es general
+     * y el usuario puede verla (creador, responsable o admin de su agencia).
+     */
+    private function authorizeScope(Request $request): ?int
+    {
+        $taskId = $request->int('task_id');
+        if ($request->int('project_id') <= 0 && $taskId > 0 && $this->tasks->isGeneral($taskId)) {
+            if ($this->generalTask($taskId) === null) {
+                throw HttpException::forbidden('Acceso denegado a la tarea');
+            }
+            return null;
+        }
+        return $this->authorizeProject($request);
+    }
+
+    private function generalTask(int $taskId): ?array
+    {
+        return $this->tasks->findVisibleGeneral($taskId, $this->agencyId(), (int)$this->user['id'], $this->role());
+    }
+
+    /** Quien ve una tarea general puede editarla; en un proyecto mandan los permisos del proyecto. */
+    private function canEditIn(?int $projectId): bool
+    {
+        return $projectId === null || $this->projects->canEditTasks($projectId, (int)$this->user['id'], $this->role());
+    }
+
+    /**
+     * Detalle de una tarea sin proyecto: sin subtareas, dependencias, comentarios, checklists ni adjuntos
+     * (todo eso depende de un proyecto).
+     *
+     * @param array<string, mixed> $task
+     */
+    private function generalDetail(array $task): array
+    {
+        $taskId = (int)$task['id'];
+        $userId = (int)$this->user['id'];
+        $role = $this->role();
+        $assignees = $this->tasks->assigneesFor([$taskId])[$taskId] ?? [];
+
+        return [
+            'success' => true,
+            'general' => true,
+            'task' => [
+                'id' => $task['id'],
+                'title' => Html::e($task['title']),
+                'raw_title' => $task['title'],
+                'description' => Html::e($task['description']),
+                'raw_description' => $task['description'],
+                'priority' => $task['priority'],
+                'status' => $task['status'],
+                'assigned_to' => Html::e($assignees !== [] ? implode(', ', array_column($assignees, 'name')) : ($task['assigned_to'] ?: 'Sin asignar')),
+                'raw_assigned_to' => $task['assigned_user_id'] ? (string)$task['assigned_user_id'] : '',
+                'assignees' => $assignees,
+                'due_date' => $task['due_date'] ? Format::date($task['due_date']) : 'Sin fecha',
+                'raw_due_date' => $task['due_date'] ?: '',
+                'start_date' => $task['start_date'] ? Format::date($task['start_date']) : 'Sin fecha',
+                'raw_start_date' => $task['start_date'] ?: '',
+                'is_milestone' => (int)($task['is_milestone'] ?? 0) === 1,
+            ],
+            'parent' => null,
+            'subtasks' => [],
+            'blocked_by' => [],
+            'blocks' => [],
+            'dependency_options' => [],
+            'is_blocked' => false,
+            'permissions' => [
+                'can_edit' => true,
+                'can_delete' => $this->tasks->canDeleteGeneral($task, $userId, $role),
+                'can_change_status' => true,
+                'can_manage_checklists' => false,
+                'can_manage_files' => false,
+                'can_manage_links' => false,
+                'can_manage_subtasks' => false,
+                'can_manage_dependencies' => false,
+                'is_cliente' => false,
+                'user_role' => $role,
+            ],
+            'comments' => [],
+            'checklists' => [],
+            'files' => [],
+            'links' => [],
+        ];
     }
 
     private function requireTitle(Request $request): string
@@ -563,7 +714,7 @@ final class TaskController
     }
 
     /** Impide completar una tarea si alguna dependencia sigue pendiente. */
-    private function assertCanComplete(int $taskId, int $projectId, string $status, ?string $previousStatus = null): void
+    private function assertCanComplete(int $taskId, ?int $projectId, string $status, ?string $previousStatus = null): void
     {
         if (!$this->isDoneStatus($status)) {
             return;
@@ -606,7 +757,7 @@ final class TaskController
      *
      * @return array{0: list<int>, 1: list<string>} [ids, nombres]
      */
-    private function resolveAssignees(Request $request, int $projectId): array
+    private function resolveAssignees(Request $request, ?int $projectId): array
     {
         $raw = $request->input('assigned_user_ids');
         if ($raw === null) {
@@ -626,9 +777,11 @@ final class TaskController
 
         $names = [];
         foreach ($ids as $id) {
-            $name = $this->projects->assigneeName($id, $projectId);
+            $name = $projectId !== null
+                ? $this->projects->assigneeName($id, $projectId)
+                : $this->tasks->agencyMemberName($id, $this->agencyId());
             if ($name === null) {
-                throw HttpException::invalid('El responsable debe ser miembro del proyecto');
+                throw HttpException::invalid($projectId !== null ? 'El responsable debe ser miembro del proyecto' : 'El responsable debe ser miembro de la agencia');
             }
             $names[] = $name;
         }
@@ -636,13 +789,13 @@ final class TaskController
     }
 
     /** @param list<int> $userIds Responsables recién añadidos; no se avisa a quien hace el cambio */
-    private function notifyAssignees(array $userIds, string $title, int $projectId): void
+    private function notifyAssignees(array $userIds, string $title, ?int $projectId): void
     {
         $userIds = array_values(array_filter($userIds, fn(int $id): bool => $id !== (int)$this->user['id']));
         if ($userIds === [] || $this->notifications === null) {
             return;
         }
-        $projectName = $this->projects->name($projectId) ?? 'un proyecto';
+        $projectName = $projectId !== null ? ($this->projects->name($projectId) ?? 'un proyecto') : '';
         foreach ($userIds as $userId) {
             $this->notifications->notifyTaskAssignment($userId, $title, $projectId, $projectName);
         }
@@ -662,10 +815,12 @@ final class TaskController
             'user_id' => (int)$c['user_id'],
             'author_name' => Html::e($c['author_name']),
             'initials' => strtoupper(substr($c['author_name'], 0, 2)),
-            'content' => nl2br(Html::e($c['content'])),
+            'content' => CommentContent::render((string)$c['content'], (string)($c['content_format'] ?? 'text')),
             'raw_content' => $c['content'],
+            'format' => (string)($c['content_format'] ?? 'text'),
             'image_url' => $c['image_path'] ? 'uploads/' . $c['image_path'] : null,
             'created_at' => Format::date($c['created_at'], true),
+            'edited_at' => !empty($c['edited_at']) ? Format::date($c['edited_at'], true) : null,
             'can_manage' => ($c['user_id'] == $this->user['id'] || $canModerate),
         ], $comments);
     }

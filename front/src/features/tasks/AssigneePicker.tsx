@@ -1,5 +1,6 @@
-import { Check, Search } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { SearchField } from '../../components/clean';
 import { initials } from '../../lib/format';
 
 export interface AssigneePerson { id: number; name: string }
@@ -59,16 +60,8 @@ export function AssigneePicker({
     <div className="space-y-2">
       <input ref={hiddenRef} type="hidden" name={name} value={selected.join(',')} readOnly />
       {people.length > 8 && (
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => { event.stopPropagation(); setQuery(event.target.value); }}
-            placeholder="Buscar persona…"
-            aria-label="Buscar responsable"
-            className="h-8 w-full rounded-lg border border-slate-200 pl-8 pr-2.5 text-xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15"
-          />
+        <div onChange={(event) => event.stopPropagation()}>
+          <SearchField value={query} onChange={setQuery} placeholder="Buscar persona…" className="w-full" />
         </div>
       )}
       {people.length === 0 ? (
@@ -82,7 +75,7 @@ export function AssigneePicker({
               <label
                 key={person.id}
                 title={active && position === 0 ? `${person.name} (principal)` : person.name}
-                className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border pl-1 pr-3 text-xs font-medium transition focus-within:ring-2 focus-within:ring-brand-500/25 ${active ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'} ${!active && full ? 'cursor-not-allowed opacity-50' : ''}`}
+                className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full pl-1 pr-3 text-xs font-medium transition focus-within:ring-2 focus-within:ring-brand-500/25 ${active ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'} ${!active && full ? 'cursor-not-allowed opacity-50' : ''}`}
               >
                 <input type="checkbox" className="sr-only" checked={active} disabled={!active && full} onChange={() => toggle(person.id)} />
                 <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${active ? 'bg-brand-600 text-white' : tone(person.name)}`}>
