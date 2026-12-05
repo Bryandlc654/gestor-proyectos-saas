@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, Copy, Eye, EyeOff, LayoutTemplate, MoreHorizontal, Plus, Settings2, Share2, UserCog, UserPlus, Users } from 'lucide-react';
+import { Archive, Copy, Eye, EyeOff, LayoutTemplate, MessagesSquare, MoreHorizontal, Plus, Settings2, Share2, UserCog, UserPlus, Users } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useConfirm, useToast } from '../../components/feedback';
@@ -7,6 +7,7 @@ import { ErrorState, Skeleton } from '../../components/ui';
 import { Callout, CleanButton, IconButton, Pill, PillSelect, type PillTone } from '../../components/clean';
 import { apiGet, apiPost } from '../../lib/api';
 import type { ApprovalsData, ProjectDetail, ProjectInsightsData, ProjectTabsData } from '../../types';
+import { useBootstrap } from '../auth/BootstrapProvider';
 import { TaskDetailModal } from '../tasks/TaskDetailModal';
 import { ClientTaskPreview, DuplicateModal, EditProjectModal, NewTaskModal, TeamModal, TemplateModal } from './project/ProjectModals';
 import { ShareProjectModal, ShareTeamModal } from './project/ShareModals';
@@ -40,6 +41,7 @@ export function ProjectPage() {
   const { id } = useParams();
   const projectId = Number(id);
   const navigate = useNavigate();
+  const chatEnabled = useBootstrap().modules.chat === true;
   const queryClient = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
@@ -273,6 +275,9 @@ export function ProjectPage() {
                 {members.length === 0 && <span className="flex items-center gap-1.5 px-1 text-xs font-medium text-slate-600"><Users className="h-4 w-4" />Equipo</span>}
                 {project.canManageMembers && !preview && <span className="ml-1 flex h-7 w-7 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-500" aria-hidden="true"><UserPlus className="h-3.5 w-3.5" /></span>}
               </button>
+              {chatEnabled && !data.isClient && !preview && (
+                <CleanButton variant="secondary" icon={<MessagesSquare className="h-4 w-4" />} onClick={() => navigate(`/chat?project=${project.id}`)} title="Abrir el canal de chat del proyecto"><span className="hidden sm:inline">Chat</span></CleanButton>
+              )}
               {project.canManageShare && !preview && (
                 <CleanButton variant="secondary" icon={<Share2 className="h-4 w-4" />} onClick={() => setModal('share')} title="Compartir con agencias conectadas"><span className="hidden sm:inline">Compartir</span></CleanButton>
               )}

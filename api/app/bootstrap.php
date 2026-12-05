@@ -18,6 +18,7 @@ $navGroups = [
             ['module' => 'calendar', 'label' => 'Calendario', 'icon' => 'CalendarDays', 'href' => '/app/calendar'],
             ['module' => 'vault', 'label' => 'Bóveda de accesos', 'icon' => 'Lock', 'href' => '/app/vault'],
             ['module' => 'wiki', 'label' => 'Wiki interna', 'icon' => 'BookOpen', 'href' => '/app/wiki'],
+            ['module' => 'chat', 'label' => 'Chat', 'icon' => 'MessagesSquare', 'href' => '/app/chat'],
         ],
     ],
     [

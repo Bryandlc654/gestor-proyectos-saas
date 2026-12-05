@@ -1,0 +1,2 @@
+# Adjuntos del chat: solo se entregan a través de api/app/chat.php (que comprueba el acceso al canal)
+Require all denied

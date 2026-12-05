@@ -2,6 +2,9 @@
 cookies.txt
 uploads/*
 !uploads/.htaccess
+!uploads/chat/
+uploads/chat/*
+!uploads/chat/.htaccess
 storage/
 vendor/
 node_modules/

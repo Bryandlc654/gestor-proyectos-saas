@@ -41,10 +41,12 @@ import {
   Wallet,
   WalletCards,
   X,
+  MessagesSquare,
   type LucideIcon,
 } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
+  MessagesSquare,
   Archive,
   ArrowDownLeft,
   ArrowRight,

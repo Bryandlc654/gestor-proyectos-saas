@@ -22,6 +22,7 @@ final class RolePermissionService
         'calendar' => 'Calendario',
         'vault' => 'Bóveda de accesos',
         'wiki' => 'Wiki interna',
+        'chat' => 'Chat del equipo',
         'crm' => 'CRM',
         'invoices' => 'Facturación',
         'quotes' => 'Cotizaciones',
@@ -42,7 +43,7 @@ final class RolePermissionService
     ];
 
     public const GROUPS = [
-        'Operación diaria' => ['dashboard', 'tasks', 'calendar', 'vault', 'wiki'],
+        'Operación diaria' => ['dashboard', 'tasks', 'calendar', 'vault', 'wiki', 'chat'],
         'Comercial' => ['crm', 'quotes', 'briefs', 'nps'],
         'Finanzas' => ['invoices', 'retainers', 'finance', 'cash', 'reports', 'profitability'],
         'Administración' => ['templates', 'trash', 'support', 'settings', 'users', 'connections', 'api-tokens'],
@@ -58,20 +59,20 @@ final class RolePermissionService
     /** Techo máximo de módulos que puede tener cada rol. */
     public const CEILINGS = [
         'project_manager' => [
-            'dashboard', 'tasks', 'calendar', 'vault', 'wiki', 'crm', 'briefs', 'nps', 'invoices', 'retainers', 'quotes', 'finance', 'cash',
+            'dashboard', 'tasks', 'calendar', 'vault', 'wiki', 'chat', 'crm', 'briefs', 'nps', 'invoices', 'retainers', 'quotes', 'finance', 'cash',
             'reports', 'profitability', 'templates', 'trash', 'support', 'settings',
         ],
-        'colaborador' => ['dashboard', 'tasks', 'calendar', 'vault', 'wiki', 'settings'],
+        'colaborador' => ['dashboard', 'tasks', 'calendar', 'vault', 'wiki', 'chat', 'settings'],
         'cliente' => ['dashboard', 'tasks', 'calendar', 'settings'],
     ];
 
     /** Valor inicial: cada rol arranca con todos los módulos de su techo. */
     public const DEFAULTS = [
         'project_manager' => [
-            'dashboard', 'tasks', 'calendar', 'vault', 'wiki', 'crm', 'briefs', 'nps', 'invoices', 'retainers', 'quotes', 'finance', 'cash',
+            'dashboard', 'tasks', 'calendar', 'vault', 'wiki', 'chat', 'crm', 'briefs', 'nps', 'invoices', 'retainers', 'quotes', 'finance', 'cash',
             'reports', 'profitability', 'templates', 'trash', 'support', 'settings',
         ],
-        'colaborador' => ['dashboard', 'tasks', 'calendar', 'wiki', 'settings'],
+        'colaborador' => ['dashboard', 'tasks', 'calendar', 'wiki', 'chat', 'settings'],
         'cliente' => ['dashboard', 'tasks', 'calendar', 'settings'],
     ];
 

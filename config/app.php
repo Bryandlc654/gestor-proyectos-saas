@@ -261,6 +261,21 @@ function ticketRepository(): \App\Repository\TicketRepository {
     return $repo ??= new \App\Repository\TicketRepository(getDB());
 }
 
+function chatRepository(): \App\Repository\ChatRepository {
+    static $repo = null;
+    return $repo ??= new \App\Repository\ChatRepository(getDB());
+}
+
+/** Servidor de tiempo real (WebSocket en la VPS). Sin REALTIME_URL y sus claves queda desactivado. */
+function realtimeService(): \App\Service\RealtimeService {
+    static $service = null;
+    return $service ??= new \App\Service\RealtimeService(
+        trim((string)env('REALTIME_URL', '')),
+        (string)env('REALTIME_JWT_SECRET', ''),
+        (string)env('REALTIME_PUBLISH_SECRET', '')
+    );
+}
+
 function invoiceService(): \App\Service\InvoiceService {
     static $service = null;
     return $service ??= new \App\Service\InvoiceService(

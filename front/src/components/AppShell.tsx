@@ -1,9 +1,12 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Check, ChevronDown, FolderKanban, LayoutDashboard, ListTodo, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Receipt, RefreshCw, Settings, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useBootstrap } from '../features/auth/BootstrapProvider';
+import { ChatRealtimeBridge } from '../features/chat/ChatRealtimeBridge';
+import { apiGet } from '../lib/api';
+import { RealtimeProvider } from '../lib/realtime';
 import { initials } from '../lib/format';
 import { DynamicIcon } from './icons';
 import { GlobalSearch } from './GlobalSearch';
@@ -37,6 +40,7 @@ const PAGE_TITLES: Array<[RegExp, string]> = [
   [/^\/wiki/, 'Wiki interna'],
   [/^\/briefs/, 'Formularios de brief'],
   [/^\/nps/, 'Satisfacción (NPS)'],
+  [/^\/chat/, 'Chat'],
 ];
 
 export function AppShell() {
@@ -56,7 +60,16 @@ export function AppShell() {
   useEffect(() => { localStorage.setItem('vertice_sidebar_collapsed', collapsed ? '1' : '0'); }, [collapsed]);
 
   const title = PAGE_TITLES.find(([pattern]) => pattern.test(location.pathname))?.[1] ?? 'Vértice';
-  useEffect(() => { document.title = `${title} · Vértice`; }, [title]);
+  // Chat: no leídos en el menú y en el título de la pestaña (se refresca al instante con el tiempo real)
+  const chatEnabled = bootstrap.modules.chat === true;
+  const chatUnread = useQuery({
+    queryKey: ['chat-unread'],
+    queryFn: () => apiGet<{ total: number }>('chat.php', { action: 'unread' }),
+    enabled: chatEnabled,
+    refetchInterval: 60_000,
+  });
+  const unreadChat = chatEnabled ? chatUnread.data?.total ?? 0 : 0;
+  useEffect(() => { document.title = `${unreadChat > 0 ? `(${unreadChat}) ` : ''}${title} · Vértice`; }, [title, unreadChat]);
   const standaloneGroup = useMemo(() => bootstrap.navGroups.find((group) => group.key === 'operacion'), [bootstrap.navGroups]);
   const standalone = standaloneGroup?.items ?? [];
   const groups = useMemo(() => bootstrap.navGroups.filter((group) => group.key !== 'operacion'), [bootstrap.navGroups]);
@@ -102,6 +115,8 @@ export function AppShell() {
   }, [location.pathname, groups]);
 
   return (
+    <RealtimeProvider enabled={chatEnabled}>
+    {chatEnabled && <ChatRealtimeBridge />}
     <div className="flex h-screen overflow-hidden bg-[#eef1f6] text-slate-800">
       {mobileOpen && <button type="button" aria-label="Cerrar menú" className="fixed inset-0 z-30 bg-slate-900/30 md:hidden" onClick={() => setMobileOpen(false)} />}
 
@@ -139,7 +154,7 @@ export function AppShell() {
               const to = item.href.replace(/^\/app/, '') || '/';
               return (
                 <NavLink key={item.module} to={to} title={item.label} className={({ isActive }) => clsx('sidebar-nav-item flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors', isActive ? 'bg-white font-medium text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]' : 'text-slate-600 hover:bg-white/70 hover:text-slate-900')}>
-                  {({ isActive }) => <><DynamicIcon name={item.icon} className={clsx('h-[18px] w-[18px] flex-shrink-0', isActive ? 'text-slate-900' : 'text-slate-500')} /><span className="sidebar-text truncate">{item.label}</span></>}
+                  {({ isActive }) => <><DynamicIcon name={item.icon} className={clsx('h-[18px] w-[18px] flex-shrink-0', isActive ? 'text-slate-900' : 'text-slate-500')} /><span className="sidebar-text truncate">{item.label}</span>{item.module === 'chat' && unreadChat > 0 && <span className="sidebar-text ml-auto rounded-full bg-brand-600 px-1.5 text-[10px] font-semibold leading-4 text-white" aria-label={`${unreadChat} mensajes sin leer`}>{unreadChat > 99 ? '99+' : unreadChat}</span>}</>}
                 </NavLink>
               );
             })}
@@ -282,5 +297,6 @@ export function AppShell() {
         </nav>
       </div>
     </div>
+    </RealtimeProvider>
   );
 }
