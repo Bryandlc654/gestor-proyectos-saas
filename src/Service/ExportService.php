@@ -26,7 +26,7 @@ final class ExportService
             : \App\Repository\TaskRepository::STATUS_LABELS;
 
         [$visible, $visibleParams] = $this->projects->visibleProjectsSql($userId, $role);
-        $where = ["t.project_id IN ({$visible})"];
+        $where = ["t.project_id IN ({$visible})", \App\Repository\TaskRepository::clientFilterSql($role)];
         $params = $visibleParams;
 
         $projectId = (int)($filters['project_id'] ?? 0);

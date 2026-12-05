@@ -51,6 +51,7 @@ final class TaskController
             ->on('add_dependency', $this->addDependency(...))
             ->on('remove_dependency', $this->removeDependency(...))
             ->on('assign_project', $this->assignProject(...))
+            ->on('set_client_hidden', $this->setClientHidden(...))
             ->on('get_detail', $this->detail(...));
     }
 
@@ -116,6 +117,10 @@ final class TaskController
 
         $subtaskId = $this->tasks->create($projectId, $title, $description, $priority, $assigneeIds[0] ?? null, $dueDate, $parentId, $dueDate, false);
         $this->tasks->setAssignees($subtaskId, $projectId, $assigneeIds);
+        if ((int)($parent['client_hidden'] ?? 0) === 1) {
+            // La subtarea de una tarea interna también es interna
+            $this->tasks->setClientHidden($subtaskId, $projectId, true);
+        }
         $this->activity?->logByUser(
             (int)$this->user['id'],
             $projectId,
@@ -421,6 +426,40 @@ final class TaskController
         return ['success' => true, 'message' => 'Tarea eliminada', 'task_id' => $taskId];
     }
 
+    /** Tarea interna (oculta al cliente) o visible. Se aplica también a sus subtareas. */
+    public function setClientHidden(Request $request): array
+    {
+        $projectId = $this->authorizeProject($request);
+        if (!$this->projects->canEditTasks($projectId, (int)$this->user['id'], $this->role())) {
+            throw HttpException::forbidden('No tienes permisos para cambiar la visibilidad de esta tarea');
+        }
+        $taskId = $request->int('task_id');
+        $task = $this->tasks->find($taskId, $projectId);
+        if ($task === null) {
+            throw HttpException::invalid('Tarea no encontrada');
+        }
+        $hidden = in_array($request->string('hidden'), ['1', 'true', 'on'], true);
+        if (!$hidden && !empty($task['parent_task_id'])) {
+            $parent = $this->tasks->find((int)$task['parent_task_id'], $projectId);
+            if ((int)($parent['client_hidden'] ?? 0) === 1) {
+                throw HttpException::invalid('La tarea principal es interna: hazla visible primero.');
+            }
+        }
+        $this->tasks->setClientHidden($taskId, $projectId, $hidden);
+        $this->activity?->logByUser(
+            (int)$this->user['id'],
+            $projectId,
+            'task.client_visibility',
+            ($hidden ? 'Marcó como interna la tarea "' : 'Hizo visible para el cliente la tarea "') . $task['title'] . '"'
+        );
+
+        return [
+            'success' => true,
+            'client_hidden' => $hidden,
+            'message' => $hidden ? 'La tarea es interna: el cliente ya no la ve.' : 'El cliente ya puede ver la tarea.',
+        ];
+    }
+
     public function detail(Request $request): array
     {
         $projectId = $this->authorizeScope($request);
@@ -439,14 +478,21 @@ final class TaskController
         $context = $this->projects->accessContext($projectId, $userId, $role);
         $isGuest = (bool)($context['is_guest'] ?? false);
         $isClient = $role === Permissions::CLIENTE && !$isGuest;
+        // Las tareas internas no existen para el cliente (tampoco las de un proyecto compartido)
+        $hiddenIds = $role === Permissions::CLIENTE ? $this->tasks->hiddenTaskIds($projectId) : [];
+        if (isset($hiddenIds[$taskId])) {
+            throw HttpException::invalid('Tarea no encontrada');
+        }
+        $visible = static fn(array $rows): array => array_values(array_filter($rows, static fn(array $row): bool => !isset($hiddenIds[(int)$row['id']])));
 
         $parent = !empty($task['parent_task_id']) ? $this->tasks->parentOf($taskId, $projectId) : null;
-        $subtasks = $this->tasks->subtasks($taskId, $projectId);
+        $parentHidden = $parent !== null && (int)($parent['client_hidden'] ?? 0) === 1;
+        $subtasks = $visible($this->tasks->subtasks($taskId, $projectId));
         $assignees = $this->tasks->assigneesFor([$taskId])[$taskId] ?? [];
         $this->miniAssignees = $this->tasks->assigneesFor(array_column($subtasks, 'id'));
-        $blockedBy = $this->tasks->dependenciesOf($taskId, $projectId);
-        $blocks = $this->tasks->dependentsOf($taskId, $projectId);
-        $dependencyOptions = $this->tasks->dependencyOptions($taskId, $projectId);
+        $blockedBy = $visible($this->tasks->dependenciesOf($taskId, $projectId));
+        $blocks = $visible($this->tasks->dependentsOf($taskId, $projectId));
+        $dependencyOptions = $visible($this->tasks->dependencyOptions($taskId, $projectId));
         $isBlocked = false;
         foreach ($blockedBy as $dependency) {
             if (!$this->isDoneStatus((string)$dependency['status'])) {
@@ -473,6 +519,8 @@ final class TaskController
                 'start_date' => $task['start_date'] ? Format::date($task['start_date']) : 'Sin fecha',
                 'raw_start_date' => $task['start_date'] ?: '',
                 'is_milestone' => (int)($task['is_milestone'] ?? 0) === 1,
+                'client_hidden' => (int)($task['client_hidden'] ?? 0) === 1,
+                'parent_client_hidden' => $parentHidden,
             ],
             'parent' => $parent !== null ? [
                 'id' => (int)$parent['id'],

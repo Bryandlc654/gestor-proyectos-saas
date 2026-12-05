@@ -417,7 +417,7 @@ if ($projectId > 0) {
                (SELECT COUNT(*) FROM comments c WHERE c.task_id = t.id) AS comments_count
         FROM tasks t
         LEFT JOIN users u ON u.id = t.assigned_user_id
-        WHERE t.project_id = ?
+        WHERE t.project_id = ? AND " . \App\Repository\TaskRepository::clientFilterSql($role) . "
         ORDER BY (t.due_date IS NULL), t.due_date ASC, t.id DESC
         LIMIT 300
     ");
@@ -446,6 +446,8 @@ if ($projectId > 0) {
             'assignees' => $assignees,
             'commentsCount' => (int)$task['comments_count'],
             'sortOrder' => (int)($task['sort_order'] ?? 0),
+            'parentTaskId' => $task['parent_task_id'] !== null ? (int)$task['parent_task_id'] : null,
+            'clientHidden' => (int)($task['client_hidden'] ?? 0) === 1,
         ];
     }
 
@@ -470,7 +472,7 @@ if ($projectId > 0) {
     if ($taskTotal >= 300) {
         $doneKeysDetail = taskStatusKeys('done');
         $doneIn = $doneKeysDetail === [] ? "'__ninguna__'" : implode(',', array_fill(0, count($doneKeysDetail), '?'));
-        $stmtTaskCounts = getDB()->prepare("SELECT COUNT(*) AS total, COALESCE(SUM(status IN ($doneIn)), 0) AS done FROM tasks WHERE project_id = ?");
+        $stmtTaskCounts = getDB()->prepare("SELECT COUNT(*) AS total, COALESCE(SUM(status IN ($doneIn)), 0) AS done FROM tasks t WHERE project_id = ? AND " . \App\Repository\TaskRepository::clientFilterSql($role));
         $stmtTaskCounts->execute([...$doneKeysDetail, $projectId]);
         $taskCounts = $stmtTaskCounts->fetch(PDO::FETCH_ASSOC) ?: [];
         $taskTotal = (int)($taskCounts['total'] ?? $taskTotal);

@@ -42,7 +42,7 @@ if (moduleAllowed('tasks')) {
         SELECT t.id, t.title, t.status, t.due_date, p.id AS project_id, p.name AS project_name, p.color AS project_color
         FROM tasks t
         INNER JOIN projects p ON p.id = t.project_id
-        WHERE p.agency_id = ? AND t.project_id {$in} AND t.title LIKE ?
+        WHERE p.agency_id = ? AND t.project_id {$in} AND t.title LIKE ? AND " . \App\Repository\TaskRepository::clientFilterSql(currentUserRole()) . "
         ORDER BY (t.due_date IS NULL), t.due_date ASC, t.id DESC
         LIMIT 6
     ");

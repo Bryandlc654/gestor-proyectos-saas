@@ -58,7 +58,7 @@ $showDone = ($_GET['show_done'] ?? '') === '1';
 $events = [];
 
 if (in_array($type, ['all', 'tasks'], true)) {
-    $where = ["t.project_id {$in}", 't.due_date IS NOT NULL', 't.due_date BETWEEN ? AND ?'];
+    $where = ["t.project_id {$in}", 't.due_date IS NOT NULL', 't.due_date BETWEEN ? AND ?', \App\Repository\TaskRepository::clientFilterSql($role)];
     $params = [$rangeStart, $rangeEnd];
     if ($filterProject > 0) {
         $where[] = 't.project_id = ?';
@@ -172,7 +172,7 @@ if ($canViewInvoices && in_array($type, ['all', 'invoices'], true)) {
 $overdue = [];
 
 if (in_array($type, ['all', 'tasks'], true)) {
-    $where = ["t.project_id {$in}", 't.due_date IS NOT NULL', 't.due_date < CURDATE()'];
+    $where = ["t.project_id {$in}", 't.due_date IS NOT NULL', 't.due_date < CURDATE()', \App\Repository\TaskRepository::clientFilterSql($role)];
     $params = [];
     if ($filterProject > 0) {
         $where[] = 't.project_id = ?';

@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { CalendarRange, Check, CheckSquare, Columns3, GanttChartSquare, List, ListChecks, MessageSquare, Plus, Trash2, X } from 'lucide-react';
+import { CalendarRange, Check, CheckSquare, Columns3, GanttChartSquare, List, ListChecks, Lock, MessageSquare, Plus, Trash2, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useConfirm, useToast } from '../../../components/feedback';
@@ -236,6 +236,7 @@ function BoardView({ tasks }: { tasks: ProjectTask[] }) {
                     <div className="mt-2.5 flex items-center justify-between gap-2">
                       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         <PriorityBadge priority={task.priority} />
+                        {task.clientHidden && <span className="inline-flex flex-shrink-0 items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800" title="Tarea interna: el cliente no la ve"><Lock className="h-2.5 w-2.5" />Interna</span>}
                         {task.dueDate && <span className={`inline-flex items-center gap-1 whitespace-nowrap text-xs ${!done && isOverdue(task.dueDate) ? 'font-semibold text-rose-600' : 'text-slate-400'}`}><CalendarRange className="h-3 w-3" />{formatDate(task.dueDate, { day: '2-digit', month: 'short' })}</span>}
                       </div>
                       <div className="flex flex-shrink-0 items-center gap-2 text-xs text-slate-500">
@@ -335,7 +336,7 @@ function ListView({ tasks }: { tasks: ProjectTask[] }) {
                   <Check className="h-3 w-3" />
                 </button>
                 <div className="min-w-0 flex-1">
-                  <p className={`truncate text-xs font-semibold sm:text-[13px] ${done ? 'text-slate-400 line-through' : 'text-slate-900 group-hover:text-brand-700'}`}>{task.title}</p>
+                  <p className={`flex min-w-0 items-center gap-1.5 text-xs font-semibold sm:text-[13px] ${done ? 'text-slate-400 line-through' : 'text-slate-900 group-hover:text-brand-700'}`}><span className="truncate">{task.title}</span>{task.clientHidden && <span className="inline-flex flex-shrink-0 items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800" title="Tarea interna: el cliente no la ve"><Lock className="h-2.5 w-2.5" />Interna</span>}</p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
                     <span className={!done && isOverdue(task.dueDate) ? 'font-semibold text-rose-600' : ''}>{formatDate(task.dueDate)}</span>
                     {task.assignee && <><span>·</span><span className="text-slate-600">{task.assignee}</span></>}

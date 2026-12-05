@@ -288,6 +288,7 @@ if ($search !== '') {
     array_push($params, $like, $like, $like);
 }
 
+$where[] = \App\Repository\TaskRepository::clientFilterSql($role);
 $whereSql = 'WHERE ' . implode(' AND ', $where);
 
 $statusCounts = array_fill_keys(array_column(taskStatuses(), 'key'), 0);
@@ -305,7 +306,7 @@ foreach ($stmtCounts->fetchAll(PDO::FETCH_ASSOC) as $row) {
 
 $stmt = getDB()->prepare("
     SELECT t.id, t.title, t.description, t.status, t.priority, t.due_date, t.created_at, t.parent_task_id,
-           t.assigned_user_id, t.sort_order,
+           t.assigned_user_id, t.sort_order, t.client_hidden,
            t.project_id, t.created_by, p.name AS project_name, p.color AS project_color,
            COALESCE(p.agency_id, t.agency_id) AS agency_id, a.name AS agency_name,
            u.name AS assignee_name, t.assigned_to
@@ -346,6 +347,7 @@ foreach ($taskRows as $task) {
         'assignees' => $assignees,
         'sortOrder' => (int)$task['sort_order'],
         'parentTaskId' => $task['parent_task_id'] !== null ? (int)$task['parent_task_id'] : null,
+        'clientHidden' => (int)$task['client_hidden'] === 1,
         // Las tareas generales se listan solo si el usuario puede verlas, y quien las ve puede editarlas.
         'editable' => $isGeneral || canEditProjectTasks((int)$task['project_id'], $userId, $role),
     ];

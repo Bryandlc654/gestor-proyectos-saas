@@ -27,7 +27,7 @@ if ($isClientView) {
     array_push($commentParams, $userId, $userId, $projectId);
 }
 $stmt = $db->prepare("
-    SELECT c.*, u.name AS user_name, u.avatar, t.title AS task_title
+    SELECT c.*, u.name AS user_name, u.avatar, IF(" . ($isClientView ? 't.client_hidden = 1' : '0') . ", NULL, t.title) AS task_title
     FROM comments c
     LEFT JOIN users u ON u.id = c.user_id
     LEFT JOIN tasks t ON t.id = c.task_id
@@ -58,11 +58,11 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
 
 $files = [];
 $stmt = $db->prepare("
-    SELECT f.*, u.name AS user_name, tk.title AS task_title
+    SELECT f.*, u.name AS user_name, IF(" . ($isClientView ? 'tk.client_hidden = 1' : '0') . ", NULL, tk.title) AS task_title
     FROM project_files f
     LEFT JOIN users u ON u.id = f.user_id
     LEFT JOIN tasks tk ON tk.id = f.task_id
-    WHERE f.project_id = ? AND f.invoice_id IS NULL" . ($isClientView ? ' AND f.user_id = ?' : '') . "
+    WHERE f.project_id = ? AND f.invoice_id IS NULL" . ($isClientView ? ' AND (f.user_id = ? OR f.client_visible = 1)' : '') . "
     ORDER BY f.created_at DESC
     LIMIT 100
 ");
@@ -78,6 +78,7 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         'folderId' => $row['folder_id'] !== null ? (int)$row['folder_id'] : null,
         'taskId' => !empty($row['task_id']) ? (int)$row['task_id'] : null,
         'taskTitle' => $row['task_title'] ?? null,
+        'clientVisible' => (int)($row['client_visible'] ?? 0) === 1,
         'createdAt' => $row['created_at'],
         'downloadUrl' => '/api/files.php?action=download&id=' . (int)$row['id'],
         'previewUrl' => \App\Upload\AttachmentStorage::previewContentType($row['file_type']) !== null
@@ -94,13 +95,15 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
 }
 
 $links = [];
-$stmt = $db->prepare('SELECT l.*, tk.title AS task_title FROM project_links l LEFT JOIN tasks tk ON tk.id = l.task_id WHERE l.project_id = ? ORDER BY l.created_at DESC LIMIT 100');
+// El cliente solo ve los enlaces que el equipo compartió con él
+$stmt = $db->prepare('SELECT l.*, IF(' . ($isClientView ? 'tk.client_hidden = 1' : '0') . ', NULL, tk.title) AS task_title FROM project_links l LEFT JOIN tasks tk ON tk.id = l.task_id WHERE l.project_id = ?' . ($isClientView ? ' AND l.client_visible = 1' : '') . ' ORDER BY l.created_at DESC LIMIT 100');
 $stmt->execute([$projectId]);
-foreach ($isClientView ? [] : $stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
     $links[] = [
         'id' => (int)$row['id'], 'title' => $row['title'], 'url' => $row['url'], 'createdAt' => $row['created_at'],
         'taskId' => !empty($row['task_id']) ? (int)$row['task_id'] : null,
         'taskTitle' => $row['task_title'] ?? null,
+        'clientVisible' => (int)($row['client_visible'] ?? 0) === 1,
     ];
 }
 

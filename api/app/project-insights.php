@@ -101,7 +101,7 @@ $stmt = getDB()->prepare("
            COALESCE((SELECT GROUP_CONCAT(au.name ORDER BY ta.position SEPARATOR ', ') FROM task_assignees ta INNER JOIN users au ON au.id = ta.user_id WHERE ta.task_id = t.id), u.name) AS assignee
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assigned_user_id
-    WHERE t.project_id = ? AND (t.start_date IS NOT NULL OR t.due_date IS NOT NULL)
+    WHERE t.project_id = ? AND (t.start_date IS NOT NULL OR t.due_date IS NOT NULL) AND " . \App\Repository\TaskRepository::clientFilterSql($role) . "
     ORDER BY COALESCE(t.start_date, t.due_date) ASC, t.id ASC
     LIMIT 200
 ");
@@ -113,7 +113,8 @@ $stmt = getDB()->prepare("
     SELECT d.task_id, d.depends_on_task_id
     FROM task_dependencies d
     INNER JOIN tasks t ON t.id = d.task_id
-    WHERE t.project_id = ?
+    INNER JOIN tasks dep ON dep.id = d.depends_on_task_id
+    WHERE t.project_id = ? AND " . \App\Repository\TaskRepository::clientFilterSql($role) . " AND " . \App\Repository\TaskRepository::clientFilterSql($role, 'dep') . "
 ");
 $stmt->execute([$projectId]);
 $dependencies = $stmt->fetchAll(PDO::FETCH_ASSOC);

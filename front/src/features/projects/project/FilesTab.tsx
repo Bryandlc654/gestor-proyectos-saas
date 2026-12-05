@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { CheckSquare, Download, ExternalLink, Eye, FileText, Folder, FolderPlus, Image as ImageIcon, Link2, Plus, Trash2, UploadCloud, X } from 'lucide-react';
+import { CheckSquare, Download, ExternalLink, Eye, FileText, Folder, FolderPlus, Image as ImageIcon, Link2, Plus, Trash2, UploadCloud, UserCheck, UserPlus, X } from 'lucide-react';
 import { useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { useConfirm, useToast } from '../../../components/feedback';
 import { Select } from '../../../components/ui';
@@ -34,10 +34,12 @@ export function FilesTab() {
   const taskOptions = [...data.tasks].sort((a, b) => a.title.localeCompare(b.title, 'es'));
 
   const folders = tabs?.folders ?? [];
-  // El cliente solo puede descargar sus propios adjuntos.
-  const allFiles = (tabs?.files ?? []).filter((file) => !clientView || (!preview && file.userId === currentUserId));
+  // El cliente ve sus propios archivos y los que el equipo compartió con él (el servidor ya filtra).
+  // En la vista previa de cliente se muestran solo los compartidos.
+  const allFiles = (tabs?.files ?? []).filter((file) => !preview || file.clientVisible);
   const files = allFiles.filter((file) => folder === 'todos' || (folder === 'sin_carpeta' ? !file.folderId : file.folderId === folder));
-  const links = tabs?.links ?? [];
+  const links = (tabs?.links ?? []).filter((link) => !preview || link.clientVisible);
+  const canShare = perms.manageStructure && !clientView;
   const countIn = (id: number) => allFiles.filter((file) => file.folderId === id).length;
 
   const uploadAll = async (list: FileList | File[]) => {
@@ -96,6 +98,17 @@ export function FilesTab() {
     mutationFn: (linkId: number) => ensureOk(apiPostRoot<{ success: boolean; message?: string }>('/api/links.php', { action: 'delete', project_id: projectId, link_id: linkId })),
     onSuccess: () => { refresh.tabs(); toast('Enlace eliminado.'); },
     onError: (error) => toast(errorMessage(error, 'No se pudo eliminar el enlace.'), 'error'),
+  });
+
+  const shareFile = useMutation({
+    mutationFn: (body: { id: number; visible: boolean }) => ensureOk(apiPostRoot<{ success: boolean; message?: string }>('/api/files.php', { action: 'set_client_visible', project_id: projectId, file_id: body.id, visible: body.visible ? '1' : '0' })),
+    onSuccess: (result) => { refresh.tabs(); toast(result.message ?? 'Listo.'); },
+    onError: (error) => toast(errorMessage(error, 'No se pudo cambiar.'), 'error'),
+  });
+  const shareLink = useMutation({
+    mutationFn: (body: { id: number; visible: boolean }) => ensureOk(apiPostRoot<{ success: boolean; message?: string }>('/api/links.php', { action: 'set_client_visible', project_id: projectId, link_id: body.id, visible: body.visible ? '1' : '0' })),
+    onSuccess: (result) => { refresh.tabs(); toast(result.message ?? 'Listo.'); },
+    onError: (error) => toast(errorMessage(error, 'No se pudo cambiar.'), 'error'),
   });
 
   const onDrop = (event: DragEvent) => {
@@ -169,7 +182,8 @@ export function FilesTab() {
             <h2 className="text-sm font-semibold text-slate-800">{activeFolder ? activeFolder.name : folder === 'sin_carpeta' ? 'Sin carpeta' : 'Archivos'}</h2>
             <span className="text-xs text-slate-500">{files.length} archivo{files.length === 1 ? '' : 's'}</span>
           </div>
-          {preview && <p className="px-5 py-3 text-xs text-slate-500">En la vista de cliente solo se muestran los archivos que el propio cliente subió.</p>}
+          {preview && <p className="px-5 py-3 text-xs text-slate-500">En la vista de cliente se muestran los archivos compartidos con el cliente y los que él mismo sube.</p>}
+          {canShare && <p className="border-b border-slate-100 px-5 py-2 text-xs text-slate-500">Los archivos y enlaces son internos. Usa <UserPlus className="inline h-3.5 w-3.5 align-text-bottom" /> para compartir uno con el cliente.</p>}
           {files.length === 0 ? (
             <p className="px-5 py-10 text-center text-xs text-slate-500">{perms.uploadFiles ? 'No hay archivos aquí. Arrastra el primero a la zona de arriba.' : 'No hay archivos.'}</p>
           ) : (
@@ -195,6 +209,8 @@ export function FilesTab() {
                       </span>
                     </button>
                     {file.taskId && file.taskTitle && <TaskChip title={file.taskTitle} onClick={() => openTask(file.taskId!)} />}
+                    {canShare && <ShareToggle shared={Boolean(file.clientVisible)} disabled={shareFile.isPending} onToggle={() => shareFile.mutate({ id: file.id, visible: !file.clientVisible })} />}
+                    {!canShare && !clientView && file.clientVisible && <SharedPill />}
                     {file.previewUrl && <button type="button" onClick={() => setPreviewIndex(index)} className="rounded-full p-1.5 text-slate-400 hover:bg-white hover:text-brand-600" title="Vista previa" aria-label={`Vista previa de ${file.name}`}><Eye className="h-4 w-4" /></button>}
                     <a href={file.downloadUrl} className="rounded-full p-1.5 text-slate-400 hover:bg-white hover:text-brand-600" title="Descargar"><Download className="h-4 w-4" /></a>
                     {canDeleteFile(file) && <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar archivo', description: file.name, confirmLabel: 'Eliminar', tone: 'danger' })) removeFile.mutate(file.id); }} className="rounded-lg p-1.5 text-slate-300 opacity-0 transition hover:bg-white hover:text-rose-600 group-hover:opacity-100" title="Eliminar"><Trash2 className="h-4 w-4" /></button>}
@@ -233,6 +249,8 @@ export function FilesTab() {
                     <span className="block truncate text-xs text-slate-500">{link.url}</span>
                   </a>
                   {link.taskId && link.taskTitle && <TaskChip title={link.taskTitle} onClick={() => openTask(link.taskId!)} />}
+                  {canShare && <ShareToggle shared={Boolean(link.clientVisible)} disabled={shareLink.isPending} onToggle={() => shareLink.mutate({ id: link.id, visible: !link.clientVisible })} />}
+                  {!canShare && !clientView && link.clientVisible && <SharedPill />}
                   {linkEmbed(link.url) && <button type="button" onClick={() => setPreviewLink({ title: link.title, url: link.url })} className="rounded-full p-1.5 text-slate-400 hover:text-brand-600" title={`Vista previa (${linkEmbed(link.url)?.provider})`} aria-label={`Vista previa de ${link.title}`}><Eye className="h-4 w-4" /></button>}
                   <a href={link.url} target="_blank" rel="noreferrer" className="rounded-full p-1.5 text-slate-400 hover:text-brand-600" title="Abrir"><ExternalLink className="h-4 w-4" /></a>
                   {perms.manageStructure && <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar enlace', description: link.title, confirmLabel: 'Eliminar', tone: 'danger' })) removeLink.mutate(link.id); }} className="rounded-lg p-1.5 text-slate-300 opacity-0 transition hover:text-rose-600 group-hover:opacity-100" title="Eliminar enlace"><Trash2 className="h-4 w-4" /></button>}
@@ -284,4 +302,21 @@ function FolderButton({ active, onClick, label, count, color, muted }: { active:
       <span className="text-xs tabular-nums text-slate-500">{count}</span>
     </button>
   );
+}
+
+/** Compartir con el cliente: etiqueta verde si ya está compartido; si no, aparece al pasar el ratón. */
+function ShareToggle({ shared, disabled, onToggle }: { shared: boolean; disabled?: boolean; onToggle: () => void }) {
+  return shared ? (
+    <button type="button" disabled={disabled} onClick={onToggle} className="inline-flex flex-shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70 transition hover:bg-emerald-100 disabled:opacity-50" title="Compartido con el cliente. Pulsa para dejar de compartir">
+      <UserCheck className="h-3 w-3" />Cliente
+    </button>
+  ) : (
+    <button type="button" disabled={disabled} onClick={onToggle} className="rounded-full p-1.5 text-slate-300 opacity-0 transition hover:bg-white hover:text-emerald-600 focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-50" title="Compartir con el cliente" aria-label="Compartir con el cliente">
+      <UserPlus className="h-4 w-4" />
+    </button>
+  );
+}
+
+function SharedPill() {
+  return <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700" title="Compartido con el cliente"><UserCheck className="h-3 w-3" />Cliente</span>;
 }

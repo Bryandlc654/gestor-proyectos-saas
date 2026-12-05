@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Calendar, Check, ChevronDown, ChevronUp, ExternalLink, GripVertical, List, Plus, Search, Trash2, X } from 'lucide-react';
+import { Building2, Calendar, Check, ChevronDown, ChevronUp, ExternalLink, GripVertical, List, Lock, Plus, Search, Trash2, X } from 'lucide-react';
 import { Fragment, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorState, Select, Skeleton } from '../../components/ui';
@@ -476,6 +476,7 @@ export function TasksPage() {
                             </span>
                           )}
                         </div>
+                        {task.clientHidden && <span className="inline-flex flex-shrink-0 items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800" title="Tarea interna: el cliente no la ve"><Lock className="h-2.5 w-2.5" />Interna</span>}
                         <span className="inline-flex flex-shrink-0 items-center gap-1 text-xs capitalize text-slate-500" title={`Prioridad ${task.priority}`}>
                           <span className={`h-1.5 w-1.5 rounded-full ${PRIORITY_DOTS[task.priority] ?? PRIORITY_DOTS.baja}`} />
                           {task.priority}

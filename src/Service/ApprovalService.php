@@ -32,10 +32,10 @@ final class ApprovalService
     }
 
     /** @return array<int, array<string, mixed>> */
-    public function listForProject(int $projectId): array
+    public function listForProject(int $projectId, bool $forClient = false): array
     {
         $stmt = $this->db->prepare('
-            SELECT r.*, t.title AS task_title, cu.name AS created_by_name, du.name AS decided_by_name
+            SELECT r.*, IF(' . ($forClient ? 't.client_hidden = 1' : '0') . ', NULL, t.title) AS task_title, cu.name AS created_by_name, du.name AS decided_by_name
             FROM approval_requests r
             LEFT JOIN tasks t ON t.id = r.task_id
             LEFT JOIN users cu ON cu.id = r.created_by

@@ -172,6 +172,8 @@ export function ProjectPage() {
   const context = useMemo<ProjectContextValue | null>(() => {
     if (!data) return null;
     const clientView = data.isClient || preview;
+    // Vista de cliente: las tareas internas no se muestran (al cliente real ya no le llegan)
+    const viewData = preview ? { ...data, tasks: data.tasks.filter((task) => !task.clientHidden) } : data;
     const readOnly = preview;
     const allow = (value: boolean | undefined) => !readOnly && Boolean(value);
     const perms: ProjectPermissions = {
@@ -191,7 +193,7 @@ export function ProjectPage() {
     };
     return {
       projectId,
-      data,
+      data: viewData,
       tabs,
       insights,
       clientView,
@@ -219,11 +221,13 @@ export function ProjectPage() {
   const showFinances = Boolean(finances) && !context.clientView;
   const openTickets = (tabs?.tickets ?? []).filter((ticket) => ticket.status === 'abierto' || ticket.status === 'en_revision').length;
   const pendingApprovals = (approvalsQuery.data?.requests ?? []).filter((request) => request.status === 'pending').length;
-  const visibleFiles = context.clientView && preview ? 0 : (tabs?.files.length ?? 0) + (tabs?.links.length ?? 0);
+  const visibleFiles = preview
+    ? (tabs?.files ?? []).filter((file) => file.clientVisible).length + (tabs?.links ?? []).filter((link) => link.clientVisible).length
+    : (tabs?.files.length ?? 0) + (tabs?.links.length ?? 0);
 
   const TABS: Array<{ key: TabKey; label: string; count?: number; alert?: boolean }> = [
     { key: 'resumen', label: 'Resumen' },
-    { key: 'tareas', label: 'Tareas', count: data.tasks.length },
+    { key: 'tareas', label: 'Tareas', count: context.data.tasks.length },
     { key: 'conversacion', label: 'Conversación', count: openTickets > 0 ? openTickets : undefined, alert: openTickets > 0 },
     { key: 'archivos', label: 'Archivos', count: visibleFiles },
     { key: 'aprobaciones', label: 'Aprobaciones', count: pendingApprovals > 0 ? pendingApprovals : undefined, alert: pendingApprovals > 0 },

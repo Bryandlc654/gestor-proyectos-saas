@@ -57,7 +57,7 @@ final class MentionService
             $stmt = $this->db->prepare("
                 SELECT t.id, t.title, t.project_id, p.name AS project_name FROM tasks t
                 INNER JOIN projects p ON p.id = t.project_id
-                WHERE t.project_id IN ($in) AND p.agency_id = ? AND p.archived_at IS NULL AND t.title LIKE ?
+                WHERE t.project_id IN ($in) AND p.agency_id = ? AND p.archived_at IS NULL AND t.title LIKE ? AND " . \App\Repository\TaskRepository::clientFilterSql($role) . "
                 ORDER BY t.id DESC LIMIT 5
             ");
             $stmt->execute([$agencyId, $like]);

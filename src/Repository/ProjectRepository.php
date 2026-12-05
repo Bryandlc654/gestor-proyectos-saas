@@ -242,7 +242,7 @@ final class ProjectRepository
     public function mentionableUsers(int $projectId): array
     {
         $stmt = $this->db->prepare("
-            SELECT DISTINCT u.id, u.name, u.email, u.agency_id
+            SELECT DISTINCT u.id, u.name, u.email, u.agency_id, u.role
             FROM users u
             WHERE (
                     u.agency_id = (SELECT agency_id FROM projects WHERE id = ?)

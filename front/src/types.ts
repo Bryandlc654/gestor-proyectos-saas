@@ -139,6 +139,8 @@ export interface Task {
   assignees?: Array<{ id: number; name: string }>;
   sortOrder?: number;
   parentTaskId?: number | null;
+  /** Tarea interna: el cliente no la ve */
+  clientHidden?: boolean;
   editable?: boolean;
 }
 
@@ -196,6 +198,9 @@ export interface ProjectDetail {
     assignees?: Array<{ id: number; name: string }>;
     commentsCount: number;
     sortOrder?: number;
+    parentTaskId?: number | null;
+    /** Tarea interna: el cliente no la ve */
+    clientHidden?: boolean;
   }>;
   stats: { total: number; done: number; progress: number; checklistTotal: number; checklistDone: number };
   isClient: boolean;
@@ -811,9 +816,9 @@ export interface ApiTokensData {
 
 export interface ProjectTabsData {
   comments: Array<{ id: number; parentId: number | null; taskId: number | null; taskTitle: string | null; userId: number | null; content: string; /** HTML seguro para mostrar */ html?: string; format?: 'text' | 'html'; imagePath: string | null; user: string; avatarUrl: string | null; createdAt: string; /** Última edición (null si no se editó) */ editedAt?: string | null }>;
-  files: Array<{ id: number; name: string; size: number; type: string; user: string | null; userId?: number | null; folderId?: number | null; taskId?: number | null; taskTitle?: string | null; createdAt: string; downloadUrl: string; previewUrl?: string | null }>;
+  files: Array<{ id: number; name: string; size: number; type: string; user: string | null; userId?: number | null; folderId?: number | null; taskId?: number | null; taskTitle?: string | null; /** Compartido con el cliente */ clientVisible?: boolean; createdAt: string; downloadUrl: string; previewUrl?: string | null }>;
   folders: Array<{ id: number; name: string; color: string | null }>;
-  links: Array<{ id: number; title: string; url: string; createdAt: string; taskId?: number | null; taskTitle?: string | null }>;
+  links: Array<{ id: number; title: string; url: string; createdAt: string; taskId?: number | null; taskTitle?: string | null; /** Compartido con el cliente */ clientVisible?: boolean }>;
   tickets: Array<{ id: number; title: string; description: string; /** HTML seguro para mostrar */ descriptionHtml?: string; priority: string; status: string; user: string | null; createdAt: string; externalSource: string | null; externalRequesterName: string | null; externalUrl: string | null; repliesCount: number; descriptionEditedAt?: string | null; canEdit?: boolean }>;
   checklists: Array<{
     id: number;

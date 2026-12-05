@@ -65,7 +65,7 @@ $userName = (string)($user['name'] ?? 'Usuario');
 
 if ($method === 'GET') {
     appJson([
-        'requests' => $service->listForProject($projectId),
+        'requests' => $service->listForProject($projectId, $isClient),
         'canPublish' => $canPublish,
         'canDecide' => $isClient,
         'canDecideOnBehalf' => $canDecideOnBehalf,

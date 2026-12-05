@@ -89,15 +89,22 @@ function notifyCommentMentions(string $content, int $projectId, array $author, ?
     $users = projectRepository()->mentionableUsers($projectId);
     $projectName = projectRepository()->name($projectId) ?? 'un proyecto';
     $taskTitle = null;
+    $taskInternal = false;
     if ($taskId !== null) {
-        $stmt = getDB()->prepare("SELECT title FROM tasks WHERE id = ? AND project_id = ?");
+        $stmt = getDB()->prepare("SELECT title, client_hidden FROM tasks WHERE id = ? AND project_id = ?");
         $stmt->execute([$taskId, $projectId]);
-        $taskTitle = $stmt->fetchColumn() ?: null;
+        $taskRow = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        $taskTitle = $taskRow['title'] ?? null;
+        $taskInternal = (int)($taskRow['client_hidden'] ?? 0) === 1;
     }
 
     foreach ($users as $mentioned) {
         $isMentioned = in_array((int)$mentioned['id'], $mentionedIds, true) || in_array(strtolower($mentioned['email']), $emails, true);
         if ((int)$mentioned['id'] === (int)$author['id'] || !$isMentioned) {
+            continue;
+        }
+        // Un cliente no recibe avisos de una tarea interna (no puede verla)
+        if ($taskInternal && ($mentioned['role'] ?? '') === 'cliente') {
             continue;
         }
         notificationService()->notifyMention(
@@ -112,6 +119,11 @@ function notifyCommentMentions(string $content, int $projectId, array $author, ?
 }
 
 // La tarea indicada debe pertenecer al mismo proyecto
+if ($taskId && $user['role'] === 'cliente' && isset(taskRepository()->hiddenTaskIds($projectId)[$taskId])) {
+    http_response_code(404);
+    echo json_encode(['success' => false, 'message' => 'Tarea no encontrada']);
+    exit;
+}
 if ($taskId && !taskBelongsToProject($taskId, $projectId)) {
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => 'La tarea no pertenece a este proyecto']);

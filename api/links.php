@@ -84,6 +84,23 @@ switch ($action) {
         ]);
         break;
 
+    // Compartir (o dejar de compartir) un enlace con el cliente
+    case 'set_client_visible':
+        $linkId = (int)($_POST['link_id'] ?? 0);
+        $visible = ($_POST['visible'] ?? '') === '1' ? 1 : 0;
+        $stmt = $db->prepare("SELECT title FROM project_links WHERE id = ? AND project_id = ?");
+        $stmt->execute([$linkId, $projectId]);
+        $title = $stmt->fetchColumn();
+        if ($title === false) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Enlace no encontrado']);
+            exit;
+        }
+        $db->prepare("UPDATE project_links SET client_visible = ? WHERE id = ?")->execute([$visible, $linkId]);
+        activityRepository()->logByUser((int)$user['id'], $projectId, 'link.client_visibility', ($visible ? 'Compartió con el cliente el enlace "' : 'Dejó de compartir con el cliente el enlace "') . $title . '"');
+        echo json_encode(['success' => true, 'link_id' => $linkId, 'client_visible' => $visible === 1, 'message' => $visible ? 'El cliente ya puede ver el enlace.' : 'El enlace ya no está compartido con el cliente.']);
+        break;
+
     case 'delete':
         $linkId = (int)($_POST['link_id'] ?? 0);
         $stmt = $db->prepare("DELETE FROM project_links WHERE id = ? AND project_id = ?");

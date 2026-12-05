@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Activity, Calendar, ChevronLeft, ChevronRight, ExternalLink, Image as ImageIcon, Link2, ListChecks, ListTree, MessageSquare, Paperclip, Pencil, PlayCircle, Plus, Trash2, Upload, User, X } from 'lucide-react';
+import { Activity, Calendar, ChevronLeft, ChevronRight, Eye, ExternalLink, Image as ImageIcon, Link2, ListChecks, ListTree, Lock, MessageSquare, Paperclip, Pencil, PlayCircle, Plus, Trash2, Upload, User, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { AssigneePicker, parseAssigneeIds } from './AssigneePicker';
 import { apiPostRoot, apiUploadRoot } from '../../lib/api';
@@ -85,6 +85,10 @@ interface TaskDetailData {
     start_date: string;
     raw_start_date: string;
     is_milestone: boolean;
+    /** Tarea interna: el cliente no la ve */
+    client_hidden?: boolean;
+    /** La tarea principal es interna (la subtarea no puede hacerse visible) */
+    parent_client_hidden?: boolean;
   };
   parent: { id: number; title: string } | null;
   subtasks: MiniTask[];
@@ -342,6 +346,17 @@ export function TaskDetailModal({
     });
   };
 
+  const toggleClientHidden = () => {
+    if (!task) return;
+    const hide = !task.client_hidden;
+    void run('client-hidden', () => apiPostRoot('/api/tasks.php', {
+      action: 'set_client_hidden',
+      project_id: scopeProjectId,
+      task_id: task.id,
+      hidden: hide ? '1' : '0',
+    }), hide ? 'Tarea interna: el cliente ya no la ve.' : 'El cliente ya puede ver la tarea.');
+  };
+
   const addDependency = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!task || dependencyId === '') return;
@@ -542,6 +557,21 @@ export function TaskDetailModal({
           {task && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ${PRIORITY_STYLES[task.priority] ?? PRIORITY_STYLES.baja}`}>{task.priority}</span>}
           {task && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statuses.find((status) => status.key === task.status)?.kind === 'done' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>{statuses.find((status) => status.key === task.status)?.label ?? task.status}</span>}
           {detail?.is_blocked && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">Bloqueada</span>}
+          {task && detail && !detail.general && !permissions?.is_cliente && (
+            permissions?.can_edit && !task.parent_client_hidden ? (
+              <button
+                type="button"
+                onClick={toggleClientHidden}
+                disabled={busy === 'client-hidden'}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition disabled:opacity-60 ${task.client_hidden ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100' : 'bg-white text-slate-500 ring-1 ring-slate-200 hover:text-slate-800'}`}
+                title={task.client_hidden ? 'El cliente no ve esta tarea ni sus subtareas. Pulsa para hacerla visible.' : 'El cliente ve esta tarea. Pulsa para hacerla interna.'}
+              >
+                {task.client_hidden ? <><Lock className="h-3 w-3" />Interna</> : <><Eye className="h-3 w-3" />Visible para el cliente</>}
+              </button>
+            ) : task.client_hidden ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800" title={task.parent_client_hidden ? 'Es interna porque su tarea principal es interna.' : 'El cliente no ve esta tarea.'}><Lock className="h-3 w-3" />Interna</span>
+            ) : null
+          )}
         </div>
         <div className="flex flex-shrink-0 items-center gap-1.5">
           {taskIds.length > 0 && (

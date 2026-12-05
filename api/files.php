@@ -21,7 +21,7 @@ if (in_array($_GET['action'] ?? '', ['download', 'view'], true)) {
     $stmt->execute([$fileId]);
     $file = $stmt->fetch();
 
-    // Un cliente solo puede descargar sus propios adjuntos.
+    // Un cliente solo puede descargar sus propios adjuntos y los que el equipo compartió con él.
     // Los documentos de factura solo los descarga quien gestiona las finanzas del proyecto.
     $isInvoiceDocument = $file !== false && !empty($file['invoice_id']);
     $allowed = $file !== false && ($isInvoiceDocument
@@ -29,7 +29,7 @@ if (in_array($_GET['action'] ?? '', ['download', 'view'], true)) {
         : canAccessProject($file['project_id'], $user['id'], $user['role']));
 
     if (!$allowed
-        || ($user['role'] === 'cliente' && $file['user_id'] != $user['id'])) {
+        || ($user['role'] === 'cliente' && $file['user_id'] != $user['id'] && (int)($file['client_visible'] ?? 0) !== 1)) {
         http_response_code(404);
         exit('Archivo no encontrado o acceso denegado.');
     }
@@ -153,6 +153,28 @@ switch ($action) {
                 'download_url' => "api/files.php?action=download&id={$fileId}"
             ]
         ]);
+        break;
+
+    // Compartir (o dejar de compartir) un archivo con el cliente: solo el equipo interno de la agencia dueña.
+    case 'set_client_visible':
+        $fileId = (int)($_POST['file_id'] ?? 0);
+        if (!$canManageAllFiles) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'No puedes compartir archivos de este proyecto']);
+            exit;
+        }
+        $visible = ($_POST['visible'] ?? '') === '1' ? 1 : 0;
+        $stmt = $db->prepare("SELECT original_name FROM project_files WHERE id = ? AND project_id = ? AND invoice_id IS NULL");
+        $stmt->execute([$fileId, $projectId]);
+        $name = $stmt->fetchColumn();
+        if ($name === false) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Archivo no encontrado']);
+            exit;
+        }
+        $db->prepare("UPDATE project_files SET client_visible = ? WHERE id = ?")->execute([$visible, $fileId]);
+        activityRepository()->logByUser((int)$user['id'], $projectId, 'file.client_visibility', ($visible ? 'Compartió con el cliente el archivo "' : 'Dejó de compartir con el cliente el archivo "') . $name . '"');
+        echo json_encode(['success' => true, 'file_id' => $fileId, 'client_visible' => $visible === 1, 'message' => $visible ? 'El cliente ya puede ver y descargar el archivo.' : 'El archivo ya no está compartido con el cliente.']);
         break;
 
     case 'delete':

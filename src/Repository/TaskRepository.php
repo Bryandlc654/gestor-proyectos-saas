@@ -358,6 +358,30 @@ final class TaskRepository
         return array_map('strval', array_merge($files->fetchAll(PDO::FETCH_COLUMN), $images->fetchAll(PDO::FETCH_COLUMN)));
     }
 
+    /**
+     * Condición SQL que quita las tareas internas cuando quien mira es un cliente.
+     * Se añade con AND a la consulta; para el resto de roles no filtra nada.
+     */
+    public static function clientFilterSql(string $role, string $alias = 't'): string
+    {
+        return $role === 'cliente' ? "{$alias}.client_hidden = 0" : '1 = 1';
+    }
+
+    /** @return array<int, true> Ids de las tareas internas de un proyecto (para filtrar listas en PHP). */
+    public function hiddenTaskIds(int $projectId): array
+    {
+        $stmt = $this->db->prepare('SELECT id FROM tasks WHERE project_id = ? AND client_hidden = 1');
+        $stmt->execute([$projectId]);
+        return array_fill_keys(array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)), true);
+    }
+
+    /** Marca una tarea como interna (o visible) junto con sus subtareas. */
+    public function setClientHidden(int $taskId, int $projectId, bool $hidden): void
+    {
+        $this->db->prepare('UPDATE tasks SET client_hidden = ? WHERE project_id = ? AND (id = ? OR parent_task_id = ?)')
+            ->execute([$hidden ? 1 : 0, $projectId, $taskId, $taskId]);
+    }
+
     // Tarea con el nombre del responsable (o el texto heredado si aún no tiene usuario asignado)
     public function find(int $taskId, ?int $projectId): ?array
     {
