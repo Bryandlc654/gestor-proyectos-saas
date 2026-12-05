@@ -59,8 +59,10 @@ if (array_key_exists('description', $body)) {
     if ($description === '' || mb_strlen($description) > 20000) {
         throw new App\Support\ApiException(422, 'validation_error', 'La descripción no puede estar vacía ni superar 20000 caracteres.', ['field' => 'description']);
     }
+    // Por la API la descripción llega en texto plano
     $fields[] = 't.description = ?';
     $params[] = $description;
+    $fields[] = "t.description_format = 'text'";
 }
 
 if (array_key_exists('priority', $body)) {

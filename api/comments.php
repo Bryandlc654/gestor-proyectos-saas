@@ -20,7 +20,9 @@ $db = getDB();
 $csrf = $_POST['csrf_token'] ?? '';
 $projectId = (int)($_POST['project_id'] ?? 0);
 $taskId = !empty($_POST['task_id']) ? (int)$_POST['task_id'] : null;
-$content = trim($_POST['content'] ?? '');
+$content = trim((string)($_POST['content'] ?? ''));
+// 'html' = escrito con el editor enriquecido (se sanea); cualquier otro valor = texto plano
+$contentFormat = ($_POST['format'] ?? '') === 'html' ? 'html' : 'text';
 
 if (!verify_csrf($csrf)) {
     http_response_code(403);
@@ -44,13 +46,46 @@ if (!canCommentOnProject($projectId, (int)$user['id'], $user['role'])) {
 
 $canModerateComments = canModerateProjectContent($projectId, (int)$user['id'], $user['role']);
 
-function notifyCommentMentions(string $content, int $projectId, array $author, ?int $taskId): void
+/** Normaliza el contenido; si no es válido (p. ej. demasiado largo) responde con el error y termina. */
+function commentContentOrFail(string $content, string $format): array
 {
-    if (!preg_match_all('/@([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})/', $content, $matches)) {
+    try {
+        return \App\Support\CommentContent::fromInput($content, $format);
+    } catch (\DomainException $e) {
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        exit;
+    }
+}
+
+/**
+ * Avisa a las personas mencionadas: con el editor (@persona → data-id="user:ID") o, en texto plano,
+ * con @correo. Solo se avisa a quien tiene acceso al proyecto.
+ */
+/** @return array{0: list<int>, 1: list<string>} [ids mencionados con el editor, correos con @correo en texto plano] */
+function commentMentionTargets(string $content, string $format): array
+{
+    $emails = [];
+    if ($format !== 'html' && preg_match_all('/@([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})/', $content, $matches)) {
+        $emails = array_values(array_map('strtolower', array_unique($matches[1])));
+    }
+    return [\App\Support\CommentContent::mentionedUserIds($content, $format), $emails];
+}
+
+/**
+ * Al editar se pasan las menciones que ya tenía el comentario: solo se avisa a las nuevas.
+ *
+ * @param array{0: list<int>, 1: list<string>} $already
+ */
+function notifyCommentMentions(string $content, int $projectId, array $author, ?int $taskId, string $format = 'text', array $already = [[], []]): void
+{
+    [$mentionedIds, $emails] = commentMentionTargets($content, $format);
+    $mentionedIds = array_values(array_diff($mentionedIds, $already[0]));
+    $emails = array_values(array_diff($emails, $already[1]));
+    if ($mentionedIds === [] && $emails === []) {
         return;
     }
 
-    $emails = array_map('strtolower', array_unique($matches[1]));
     $users = projectRepository()->mentionableUsers($projectId);
     $projectName = projectRepository()->name($projectId) ?? 'un proyecto';
     $taskTitle = null;
@@ -61,7 +96,8 @@ function notifyCommentMentions(string $content, int $projectId, array $author, ?
     }
 
     foreach ($users as $mentioned) {
-        if ($mentioned['id'] === (int)$author['id'] || !in_array(strtolower($mentioned['email']), $emails, true)) {
+        $isMentioned = in_array((int)$mentioned['id'], $mentionedIds, true) || in_array(strtolower($mentioned['email']), $emails, true);
+        if ((int)$mentioned['id'] === (int)$author['id'] || !$isMentioned) {
             continue;
         }
         notificationService()->notifyMention(
@@ -87,15 +123,11 @@ $action = $_POST['action'] ?? 'create';
 switch ($action) {
     case 'update':
         $commentId = (int)($_POST['comment_id'] ?? 0);
-        $newContent = trim($_POST['content'] ?? '');
-
-        if (empty($newContent)) {
-            echo json_encode(['success' => false, 'message' => 'El comentario no puede estar vacío']);
-            exit;
-        }
+        $normalized = commentContentOrFail((string)($_POST['content'] ?? ''), $contentFormat);
+        $newContent = $normalized['content'];
 
         // Verificar pertenencia del comentario
-        $stmtC = $db->prepare("SELECT id, user_id, task_id, image_path FROM comments WHERE id = ? AND project_id = ?");
+        $stmtC = $db->prepare("SELECT id, user_id, task_id, image_path, content, content_format FROM comments WHERE id = ? AND project_id = ?");
         $stmtC->execute([$commentId, $projectId]);
         $comm = $stmtC->fetch();
 
@@ -111,17 +143,32 @@ switch ($action) {
             exit;
         }
 
-        $stmtUp = $db->prepare("UPDATE comments SET content = ? WHERE id = ?");
-        $stmtUp->execute([$newContent, $commentId]);
-        notifyCommentMentions($newContent, $projectId, $user, $comm['task_id'] !== null ? (int)$comm['task_id'] : null);
+        // Un comentario con imagen puede quedarse sin texto; sin imagen, no
+        if ($newContent === '' && empty($comm['image_path'])) {
+            echo json_encode(['success' => false, 'message' => 'El comentario no puede estar vacío']);
+            exit;
+        }
+
+        $stmtUp = $db->prepare("UPDATE comments SET content = ?, content_format = ?, edited_at = NOW() WHERE id = ?");
+        $stmtUp->execute([$newContent, $normalized['format'], $commentId]);
+        notifyCommentMentions(
+            $newContent,
+            $projectId,
+            $user,
+            $comm['task_id'] !== null ? (int)$comm['task_id'] : null,
+            $normalized['format'],
+            commentMentionTargets((string)$comm['content'], (string)($comm['content_format'] ?? 'text'))
+        );
 
         echo json_encode([
             'success' => true,
             'message' => 'Comentario actualizado',
             'comment' => [
                 'id' => $commentId,
-                'content' => nl2br(e($newContent)),
-                'raw_content' => $newContent
+                'content' => \App\Support\CommentContent::render($newContent, $normalized['format']),
+                'raw_content' => $newContent,
+                'format' => $normalized['format'],
+                'edited' => true,
             ]
         ]);
         exit;
@@ -175,8 +222,10 @@ switch ($action) {
         }
         $hasImage = $imageError === UPLOAD_ERR_OK;
         $parentId = !empty($_POST['parent_id']) ? (int)$_POST['parent_id'] : null;
+        $normalized = commentContentOrFail($content, $contentFormat);
+        $content = $normalized['content'];
 
-        if (empty($content) && !$hasImage) {
+        if ($content === '' && !$hasImage) {
             echo json_encode(['success' => false, 'message' => 'Escribe una nota o adjunta una imagen']);
             exit;
         }
@@ -232,10 +281,10 @@ switch ($action) {
             }
         }
 
-        $stmt = $db->prepare("INSERT INTO comments (project_id, task_id, parent_id, user_id, content, image_path) VALUES (?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$projectId, $taskId, $parentId, $user['id'], $content, $imagePath]);
+        $stmt = $db->prepare("INSERT INTO comments (project_id, task_id, parent_id, user_id, content, content_format, image_path) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$projectId, $taskId, $parentId, $user['id'], $content, $normalized['format'], $imagePath]);
         $commId = (int)$db->lastInsertId();
-        notifyCommentMentions($content, $projectId, $user, $taskId);
+        notifyCommentMentions($content, $projectId, $user, $taskId, $normalized['format']);
 
         $taskTitle = null;
         if ($taskId) {
@@ -256,8 +305,9 @@ switch ($action) {
                 'task_title' => $taskTitle ? e($taskTitle) : null,
                 'author_name' => e($user['name']),
                 'initials' => strtoupper(substr($user['name'], 0, 2)),
-                'content' => nl2br(e($content)),
+                'content' => \App\Support\CommentContent::render($content, $normalized['format']),
                 'raw_content' => $content,
+                'format' => $normalized['format'],
                 'image_url' => $imagePath ? 'uploads/' . $imagePath : null,
                 'created_at' => formatDate(date('Y-m-d H:i:s'), true)
             ]

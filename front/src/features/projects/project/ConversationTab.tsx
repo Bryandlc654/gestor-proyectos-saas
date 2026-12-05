@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { CheckSquare, ExternalLink, Image as ImageIcon, LifeBuoy, MessageSquare, Plus, Reply, Send, Trash2, X } from 'lucide-react';
+import { CheckSquare, ExternalLink, Image as ImageIcon, LifeBuoy, MessageSquare, Pencil, Plus, Reply, Send, Trash2, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LoadingButton, useConfirm, useToast } from '../../../components/feedback';
@@ -9,11 +9,16 @@ import { COMMENT_IMAGE_ACCEPT, commentImageError } from '../../../lib/upload';
 import type { ProjectTabsData } from '../../../types';
 import { Avatar, errorMessage, FieldLabel, formatDateTime, ModalActions, ModalShell, PriorityBadge, relativeTime, SegmentedControl, useProject } from './shared';
 import { CleanInput as Input } from '../../../components/clean';
+import { RichEditor } from '../../../components/editor/LazyRichEditor';
+import { RichContent } from '../../../components/editor/RichContent';
+import { isEmptyHtml } from '../../../components/editor/html';
+import { InlineCommentEditor } from '../../../components/editor/InlineCommentEditor';
 
 type Channel = 'notas' | 'tickets';
 type Ticket = ProjectTabsData['tickets'][number];
 type ProjectComment = ProjectTabsData['comments'][number];
-interface TicketReply { id: number; author_name: string; role_label: string; raw_message: string; created_at: string; can_delete?: boolean }
+/** message: HTML seguro para mostrar (editor saneado o texto plano escapado) */
+interface TicketReply { id: number; author_name: string; role_label: string; message: string; raw_message: string; created_at: string; edited_at?: string | null; can_delete?: boolean }
 
 const TICKET_STATUS: Record<string, { label: string; className: string }> = {
   abierto: { label: 'Abierto', className: 'bg-amber-50 text-amber-700' },
@@ -62,9 +67,12 @@ function NotesPanel() {
   const [preview, setPreview] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<number | null>(null);
   const [replyText, setReplyText] = useState('');
+  // Cambiar la clave vacía el editor (Tiptap solo lee el contenido inicial al montarse)
+  const [editorKey, setEditorKey] = useState(0);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   useEffect(() => {
-    try { if (text.trim()) localStorage.setItem(draftKey, text); else localStorage.removeItem(draftKey); } catch { /* sin almacenamiento */ }
+    try { if (!isEmptyHtml(text)) localStorage.setItem(draftKey, text); else localStorage.removeItem(draftKey); } catch { /* sin almacenamiento */ }
   }, [text, draftKey]);
 
   const publish = useMutation({
@@ -73,12 +81,13 @@ function NotesPanel() {
       form.set('action', 'create');
       form.set('project_id', String(projectId));
       form.set('content', content);
+      form.set('format', 'html');
       form.set('parent_id', parentId ? String(parentId) : '');
       if (file) form.set('image', file);
       return ensureOk(apiUploadRoot<{ success: boolean; message?: string }>('/api/comments.php', form));
     },
     onSuccess: (_result, vars) => {
-      if (vars.parentId) { setReplyTo(null); setReplyText(''); } else { setText(''); setImage(null); setPreview(null); }
+      if (vars.parentId) { setReplyTo(null); setReplyText(''); } else { setText(''); setImage(null); setPreview(null); setEditorKey((key) => key + 1); }
       refresh.tabs();
       toast(vars.parentId ? 'Respuesta publicada.' : 'Nota publicada.');
     },
@@ -90,19 +99,42 @@ function NotesPanel() {
     onError: (error) => toast(errorMessage(error, 'No se pudo eliminar.'), 'error'),
   });
 
+  const update = useMutation({
+    mutationFn: ({ commentId, content }: { commentId: number; content: string }) => ensureOk(apiPostRoot<{ success: boolean; message?: string }>('/api/comments.php', { action: 'update', project_id: projectId, comment_id: commentId, content, format: 'html' })),
+    onSuccess: () => { setEditingId(null); refresh.tabs(); toast('Comentario actualizado.'); },
+    onError: (error) => toast(errorMessage(error, 'No se pudo guardar el cambio.'), 'error'),
+  });
+
   const comments = tabs?.comments ?? [];
   const threads = comments.filter((item) => item.parentId === null).reverse();
   const replies = comments.reduce<Record<number, ProjectComment[]>>((groups, item) => {
     if (item.parentId) (groups[item.parentId] ??= []).push(item);
     return groups;
   }, {});
+  const pickImage = (file: File | null) => {
+    const invalid = file ? commentImageError(file) : null;
+    if (invalid) { toast(invalid, 'error'); return; }
+    setImage(file);
+    if (file) { const reader = new FileReader(); reader.onload = () => setPreview(String(reader.result ?? '')); reader.readAsDataURL(file); } else setPreview(null);
+  };
+  const submitNote = () => { if (!isEmptyHtml(text) || image) publish.mutate({ content: text, parentId: null, file: image }); };
+  const submitReply = (parentId: number) => { if (!isEmptyHtml(replyText)) publish.mutate({ content: replyText, parentId }); };
   const canDelete = (item: ProjectComment) => perms.comment && (item.userId === tabs?.currentUserId || perms.moderate);
 
   return (
     <div className="space-y-4">
       {perms.comment ? (
-        <form className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-2xs focus-within:border-brand-300" onSubmit={(event) => { event.preventDefault(); publish.mutate({ content: text, parentId: null, file: image }); }}>
-          <textarea value={text} onChange={(event) => setText(event.target.value)} rows={2} placeholder="Escribe una nota, acuerdo o actualización para el equipo..." className="w-full resize-none border-0 p-1 text-sm leading-relaxed focus:outline-none focus:ring-0" />
+        <form className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-2xs" onSubmit={(event) => { event.preventDefault(); submitNote(); }}>
+          <RichEditor
+            key={editorKey}
+            compact
+            minHeight={64}
+            initialHtml={editorKey === 0 ? text : ''}
+            onChange={setText}
+            onSubmit={submitNote}
+            onPasteFiles={(files) => { const pasted = files.find((file) => file.type.startsWith('image/')); if (!pasted) return false; pickImage(pasted); return true; }}
+            placeholder='Escribe una nota, acuerdo o actualización… "@" para mencionar, Ctrl + Enter para publicar'
+          />
           {preview && (
             <div className="relative mt-2 inline-block rounded-xl border border-slate-200 bg-slate-50 p-1.5">
               <img src={preview} alt="Vista previa" className="h-20 max-w-xs rounded-lg object-cover" />
@@ -113,15 +145,11 @@ function NotesPanel() {
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-brand-50 hover:text-brand-600">
               <ImageIcon className="h-4 w-4" />Imagen
               <input type="file" accept={COMMENT_IMAGE_ACCEPT} className="hidden" onChange={(event) => {
-                const file = event.target.files?.[0] ?? null;
-                const invalid = file ? commentImageError(file) : null;
-                if (invalid) { toast(invalid, 'error'); event.target.value = ''; return; }
-                setImage(file);
-                if (file) { const reader = new FileReader(); reader.onload = () => setPreview(String(reader.result ?? '')); reader.readAsDataURL(file); } else setPreview(null);
+                pickImage(event.target.files?.[0] ?? null);
                 event.target.value = '';
               }} />
             </label>
-            <LoadingButton type="submit" pending={publish.isPending && !publish.variables?.parentId} disabled={!text.trim() && !image} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Send className="h-3 w-3" />Publicar</LoadingButton>
+            <LoadingButton type="submit" pending={publish.isPending && !publish.variables?.parentId} disabled={isEmptyHtml(text) && !image} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Send className="h-3 w-3" />Publicar</LoadingButton>
           </div>
         </form>
       ) : (
@@ -140,11 +168,25 @@ function NotesPanel() {
                   <div className="flex min-w-0 items-center gap-2">
                     <h4 className="text-xs font-semibold text-slate-900">{item.user}</h4>
                     <span className="text-xs text-slate-500" title={formatDateTime(item.createdAt)}>{relativeTime(item.createdAt)}</span>
+                    {item.editedAt && <span className="text-xs text-slate-400" title={`Editado ${formatDateTime(item.editedAt)}`}>(editado)</span>}
                     {item.taskId && item.taskTitle && <span className="inline-flex min-w-0 items-center gap-1 rounded-md bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700"><CheckSquare className="h-3 w-3" /><span className="truncate">{item.taskTitle}</span></span>}
                   </div>
-                  {canDelete(item) && <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar nota', description: 'La nota se eliminará del proyecto.', confirmLabel: 'Eliminar', tone: 'danger' })) remove.mutate(item.id); }} className="rounded p-1 text-slate-300 opacity-0 transition hover:text-rose-600 group-hover:opacity-100" title="Eliminar nota"><Trash2 className="h-3.5 w-3.5" /></button>}
+                  {canDelete(item) && editingId !== item.id && (
+                    <span className="flex items-center opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
+                      <button type="button" onClick={() => setEditingId(item.id)} className="rounded p-1 text-slate-300 hover:text-brand-600" title="Editar nota" aria-label="Editar nota"><Pencil className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar nota', description: 'La nota se eliminará del proyecto.', confirmLabel: 'Eliminar', tone: 'danger' })) remove.mutate(item.id); }} className="rounded p-1 text-slate-300 hover:text-rose-600" title="Eliminar nota" aria-label="Eliminar nota"><Trash2 className="h-3.5 w-3.5" /></button>
+                    </span>
+                  )}
                 </div>
-                {item.content && <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-slate-600">{item.content}</p>}
+                {editingId === item.id ? (
+                  <InlineCommentEditor
+                    initialHtml={item.html ?? ''}
+                    allowEmpty={Boolean(item.imagePath)}
+                    pending={update.isPending}
+                    onSave={(content) => update.mutate({ commentId: item.id, content })}
+                    onCancel={() => setEditingId(null)}
+                  />
+                ) : item.content && <RichContent html={item.html ?? ''} className="mt-1 text-slate-600" />}
                 {item.imagePath && <a href={item.imagePath} target="_blank" rel="noreferrer"><img src={item.imagePath} alt="Imagen adjunta" className="mt-2.5 max-h-72 rounded-xl border border-slate-200" /></a>}
                 {perms.comment && <button type="button" onClick={() => { setReplyTo(replyTo === item.id ? null : item.id); setReplyText(''); }} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700"><Reply className="h-3 w-3" />Responder{thread.length > 0 ? ` · ${thread.length}` : ''}</button>}
               </div>
@@ -156,20 +198,36 @@ function NotesPanel() {
                   <div key={reply.id} className="group/reply flex items-start gap-2.5">
                     <Avatar name={reply.user} url={reply.avatarUrl} size="h-6 w-6 text-[9px]" />
                     <div className="min-w-0 flex-1 rounded-xl bg-slate-50 px-3 py-2">
-                      <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-800">{reply.user}</span><span className="text-xs text-slate-500" title={formatDateTime(reply.createdAt)}>{relativeTime(reply.createdAt)}</span></div>
-                      {reply.content && <p className="mt-0.5 whitespace-pre-line text-xs leading-relaxed text-slate-600">{reply.content}</p>}
+                      <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-800">{reply.user}</span><span className="text-xs text-slate-500" title={formatDateTime(reply.createdAt)}>{relativeTime(reply.createdAt)}{reply.editedAt && <span className="ml-1 text-slate-400" title={`Editado ${formatDateTime(reply.editedAt)}`}>(editado)</span>}</span></div>
+                      {editingId === reply.id ? (
+                        <InlineCommentEditor
+                          initialHtml={reply.html ?? ''}
+                          allowEmpty={Boolean(reply.imagePath)}
+                          pending={update.isPending}
+                          minHeight={44}
+                          onSave={(content) => update.mutate({ commentId: reply.id, content })}
+                          onCancel={() => setEditingId(null)}
+                        />
+                      ) : reply.content && <RichContent html={reply.html ?? ''} className="mt-0.5 !text-xs text-slate-600" />}
                       {reply.imagePath && <img src={reply.imagePath} alt="" className="mt-2 max-h-48 rounded-lg border border-slate-200" />}
                     </div>
-                    {canDelete(reply) && <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar respuesta', confirmLabel: 'Eliminar', tone: 'danger' })) remove.mutate(reply.id); }} className="rounded p-1 text-slate-300 opacity-0 transition hover:text-rose-600 group-hover/reply:opacity-100" title="Eliminar respuesta"><Trash2 className="h-3 w-3" /></button>}
+                    {canDelete(reply) && editingId !== reply.id && (
+                      <span className="flex flex-col opacity-0 transition group-hover/reply:opacity-100 focus-within:opacity-100">
+                        <button type="button" onClick={() => setEditingId(reply.id)} className="rounded p-1 text-slate-300 hover:text-brand-600" title="Editar respuesta" aria-label="Editar respuesta"><Pencil className="h-3 w-3" /></button>
+                        <button type="button" onClick={async () => { if (await confirm({ title: 'Eliminar respuesta', confirmLabel: 'Eliminar', tone: 'danger' })) remove.mutate(reply.id); }} className="rounded p-1 text-slate-300 hover:text-rose-600" title="Eliminar respuesta" aria-label="Eliminar respuesta"><Trash2 className="h-3 w-3" /></button>
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>
             )}
 
             {replyTo === item.id && (
-              <form className="ml-11 mt-3 flex items-end gap-2 border-l-2 border-slate-100 pl-4" onSubmit={(event) => { event.preventDefault(); if (replyText.trim()) publish.mutate({ content: replyText, parentId: item.id }); }}>
-                <textarea value={replyText} onChange={(event) => setReplyText(event.target.value)} autoFocus rows={2} placeholder={`Responder a ${item.user}...`} className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs focus:border-brand-300 focus:outline-none" />
-                <LoadingButton type="submit" pending={publish.isPending && publish.variables?.parentId === item.id} disabled={!replyText.trim()} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Send className="h-3 w-3" />Enviar</LoadingButton>
+              <form className="ml-11 mt-3 space-y-2 border-l-2 border-slate-100 pl-4" onSubmit={(event) => { event.preventDefault(); submitReply(item.id); }}>
+                <RichEditor compact autoFocus minHeight={48} initialHtml="" onChange={setReplyText} onSubmit={() => submitReply(item.id)} placeholder={`Responder a ${item.user}… (Ctrl + Enter para enviar)`} />
+                <div className="flex justify-end">
+                <LoadingButton type="submit" pending={publish.isPending && publish.variables?.parentId === item.id} disabled={isEmptyHtml(replyText)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Send className="h-3 w-3" />Enviar</LoadingButton>
+                </div>
               </form>
             )}
           </article>
@@ -245,13 +303,17 @@ function TicketDetail({ ticket }: { ticket: Ticket }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [message, setMessage] = useState('');
+  const [replyEditorKey, setReplyEditorKey] = useState(0);
+  const [editingReplyId, setEditingReplyId] = useState<number | null>(null);
+  const [editingDescription, setEditingDescription] = useState(false);
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const repliesQuery = useQuery({
     queryKey: ['ticket-replies', projectId, ticket.id],
     queryFn: () => ensureOk(apiPostRoot<{ success: boolean; replies: TicketReply[] }>('/api/tickets.php', { action: 'list_replies', project_id: projectId, ticket_id: ticket.id })).then((result) => result.replies ?? []),
   });
   const reply = useMutation({
-    mutationFn: (text: string) => ensureOk(apiPostRoot<{ success: boolean }>('/api/tickets.php', { action: 'add_reply', project_id: projectId, ticket_id: ticket.id, message: text })),
-    onSuccess: () => { setMessage(''); void repliesQuery.refetch(); refresh.tabs(); },
+    mutationFn: (text: string) => ensureOk(apiPostRoot<{ success: boolean }>('/api/tickets.php', { action: 'add_reply', project_id: projectId, ticket_id: ticket.id, message: text, format: 'html' })),
+    onSuccess: () => { setMessage(''); setReplyEditorKey((key) => key + 1); void repliesQuery.refetch(); refresh.tabs(); },
     onError: (error) => toast(errorMessage(error, 'No se pudo enviar la respuesta.'), 'error'),
   });
   const setStatus = useMutation({
@@ -264,21 +326,62 @@ function TicketDetail({ ticket }: { ticket: Ticket }) {
     onSuccess: () => { refresh.tabs(); toast('Ticket eliminado.'); },
     onError: (error) => toast(errorMessage(error, 'No se pudo eliminar el ticket.'), 'error'),
   });
+  const updateTitle = useMutation({
+    mutationFn: (title: string) => ensureOk(apiPostRoot<{ success: boolean }>('/api/tickets.php', { action: 'update_title', project_id: projectId, ticket_id: ticket.id, title })),
+    onSuccess: () => { setTitleDraft(null); refresh.tabs(); toast('Asunto actualizado.'); },
+    onError: (error) => toast(errorMessage(error, 'No se pudo guardar el asunto.'), 'error'),
+  });
+  const saveTitle = () => {
+    const next = (titleDraft ?? '').trim();
+    if (next === '' || updateTitle.isPending) return;
+    if (next === ticket.title) { setTitleDraft(null); return; }
+    updateTitle.mutate(next);
+  };
+  const updateDescription = useMutation({
+    mutationFn: (html: string) => ensureOk(apiPostRoot<{ success: boolean }>('/api/tickets.php', { action: 'update_description', project_id: projectId, ticket_id: ticket.id, description: html, format: 'html' })),
+    onSuccess: () => { setEditingDescription(false); refresh.tabs(); toast('Descripción actualizada.'); },
+    onError: (error) => toast(errorMessage(error, 'No se pudo guardar la descripción.'), 'error'),
+  });
+  const updateReply = useMutation({
+    mutationFn: ({ replyId, text }: { replyId: number; text: string }) => ensureOk(apiPostRoot<{ success: boolean }>('/api/tickets.php', { action: 'update_reply', project_id: projectId, reply_id: replyId, message: text, format: 'html' })),
+    onSuccess: () => { setEditingReplyId(null); void repliesQuery.refetch(); toast('Respuesta actualizada.'); },
+    onError: (error) => toast(errorMessage(error, 'No se pudo guardar el cambio.'), 'error'),
+  });
   const removeReply = useMutation({
     mutationFn: (replyId: number) => ensureOk(apiPostRoot<{ success: boolean }>('/api/tickets.php', { action: 'delete_reply', project_id: projectId, reply_id: replyId })),
     onSuccess: () => { void repliesQuery.refetch(); refresh.tabs(); toast('Respuesta eliminada.'); },
     onError: (error) => toast(errorMessage(error, 'No se pudo eliminar la respuesta.'), 'error'),
   });
   const status = TICKET_STATUS[ticket.status] ?? TICKET_STATUS.abierto;
-  const submit = (event: FormEvent) => { event.preventDefault(); if (message.trim()) reply.mutate(message.trim()); };
+  const sendReply = () => { if (!isEmptyHtml(message) && !reply.isPending) reply.mutate(message); };
+  const submit = (event: FormEvent) => { event.preventDefault(); sendReply(); };
 
   return (
     <div className="flex min-h-[24rem] flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xs">
       <div className="space-y-2 border-b border-slate-100 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="font-mono text-xs font-semibold text-slate-500">#TK-{ticket.id}</p>
-            <h3 className="text-base font-semibold text-slate-900">{ticket.title}</h3>
+            {titleDraft !== null ? (
+              <form onSubmit={(event) => { event.preventDefault(); saveTitle(); }} className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                <input
+                  value={titleDraft}
+                  onChange={(event) => setTitleDraft(event.target.value)}
+                  onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setTitleDraft(null); } }}
+                  maxLength={200}
+                  autoFocus
+                  aria-label="Asunto del ticket"
+                  className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-semibold text-slate-900 focus:border-brand-300 focus:outline-none"
+                />
+                <button type="button" onClick={() => setTitleDraft(null)} disabled={updateTitle.isPending} className="inline-flex h-7 items-center rounded-full px-3 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:opacity-50">Cancelar</button>
+                <LoadingButton type="submit" pending={updateTitle.isPending} pendingLabel="Guardando…" disabled={titleDraft.trim() === ''} className="inline-flex h-7 items-center justify-center whitespace-nowrap rounded-full bg-slate-900 px-3 text-xs font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50">Guardar</LoadingButton>
+              </form>
+            ) : (
+              <div className="group/title flex items-start gap-1.5">
+                <h3 className="text-base font-semibold text-slate-900">{ticket.title}</h3>
+                {ticket.canEdit && !preview && <button type="button" onClick={() => setTitleDraft(ticket.title)} className="mt-0.5 rounded p-1 text-slate-300 opacity-0 transition hover:text-brand-600 group-hover/title:opacity-100 focus:opacity-100" title="Editar asunto" aria-label="Editar asunto"><Pencil className="h-3.5 w-3.5" /></button>}
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-2">
             {perms.changeTicketStatus ? (
@@ -296,7 +399,23 @@ function TicketDetail({ ticket }: { ticket: Ticket }) {
           {ticket.externalSource && <span className="rounded-full bg-violet-50 px-2 py-0.5 font-semibold text-violet-700">API · {ticket.externalSource}</span>}
           {ticket.externalUrl && <a href={ticket.externalUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-brand-600"><ExternalLink className="h-3 w-3" />Ver en origen</a>}
         </div>
-        <p className="whitespace-pre-line pt-1 text-[13px] leading-relaxed text-slate-600">{ticket.description}</p>
+        {editingDescription ? (
+          <InlineCommentEditor
+            initialHtml={ticket.descriptionHtml ?? ''}
+            pending={updateDescription.isPending}
+            minHeight={90}
+            onSave={(html) => updateDescription.mutate(html)}
+            onCancel={() => setEditingDescription(false)}
+          />
+        ) : (
+          <div className="group/desc relative">
+            <RichContent html={ticket.descriptionHtml ?? ''} className="pt-1 text-slate-600" />
+            <div className="mt-1 flex items-center gap-2">
+              {ticket.descriptionEditedAt && <span className="text-xs text-slate-400" title={`Editado ${formatDateTime(ticket.descriptionEditedAt)}`}>(editado)</span>}
+              {ticket.canEdit && !preview && <button type="button" onClick={() => setEditingDescription(true)} className="inline-flex items-center gap-1 rounded px-1 text-xs font-medium text-slate-400 transition hover:text-brand-600" title="Editar descripción"><Pencil className="h-3 w-3" />Editar descripción</button>}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/50 p-5">
@@ -310,19 +429,31 @@ function TicketDetail({ ticket }: { ticket: Ticket }) {
                 <span className="text-xs font-semibold text-slate-800">{item.author_name} {item.role_label && <span className="ml-1 font-medium text-slate-400">· {item.role_label}</span>}</span>
                 <span className="flex items-center gap-1.5">
                   <span className="text-xs text-slate-500" title={formatDateTime(item.created_at)}>{relativeTime(item.created_at)}</span>
+                  {item.edited_at && <span className="text-xs text-slate-400" title={`Editado ${item.edited_at}`}>(editado)</span>}
+                  {item.can_delete && !preview && editingReplyId !== item.id && <button type="button" onClick={() => setEditingReplyId(item.id)} className="rounded p-0.5 text-slate-300 opacity-0 transition hover:text-brand-600 group-hover/reply:opacity-100 focus:opacity-100" title="Editar respuesta" aria-label="Editar respuesta"><Pencil className="h-3 w-3" /></button>}
                   {item.can_delete && !preview && <button type="button" disabled={removeReply.isPending} onClick={async () => { if (await confirm({ title: 'Eliminar respuesta', description: 'La respuesta se quitará de la conversación del ticket.', confirmLabel: 'Eliminar', tone: 'danger' })) removeReply.mutate(item.id); }} className="rounded p-0.5 text-slate-300 opacity-0 transition hover:text-rose-600 group-hover/reply:opacity-100 focus:opacity-100" title="Eliminar respuesta"><Trash2 className="h-3 w-3" /></button>}
                 </span>
               </div>
-              <p className="mt-0.5 whitespace-pre-line text-xs leading-relaxed text-slate-600">{item.raw_message}</p>
+              {editingReplyId === item.id ? (
+                <InlineCommentEditor
+                  initialHtml={item.message}
+                  pending={updateReply.isPending}
+                  minHeight={44}
+                  onSave={(text) => updateReply.mutate({ replyId: item.id, text })}
+                  onCancel={() => setEditingReplyId(null)}
+                />
+              ) : <RichContent html={item.message} className="mt-0.5 !text-xs text-slate-600" />}
             </div>
           </div>
         ))}
       </div>
 
       {perms.createTickets && (
-        <form onSubmit={submit} className="flex items-end gap-2 border-t border-slate-100 p-3">
-          <textarea value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) submit(event); }} rows={2} placeholder="Escribe una respuesta… (Ctrl + Enter para enviar)" className="w-full resize-none rounded-xl border border-slate-200 p-2.5 text-xs focus:border-brand-300 focus:outline-none" />
-          <LoadingButton type="submit" pending={reply.isPending} disabled={!message.trim()} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Send className="h-3 w-3" />Enviar</LoadingButton>
+        <form onSubmit={submit} className="space-y-2 border-t border-slate-100 p-3">
+          <RichEditor key={replyEditorKey} compact minHeight={48} initialHtml="" onChange={setMessage} onSubmit={sendReply} placeholder='Escribe una respuesta… "@" para mencionar, Ctrl + Enter para enviar' />
+          <div className="flex justify-end">
+          <LoadingButton type="submit" pending={reply.isPending} disabled={isEmptyHtml(message)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs"><Send className="h-3 w-3" />Enviar</LoadingButton>
+          </div>
         </form>
       )}
     </div>
@@ -332,8 +463,10 @@ function TicketDetail({ ticket }: { ticket: Ticket }) {
 function NewTicketModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const { projectId, refresh } = useProject();
   const toast = useToast();
+  const [description, setDescription] = useState('');
+  const [descriptionMissing, setDescriptionMissing] = useState(false);
   const create = useMutation({
-    mutationFn: (body: Record<string, string>) => ensureOk(apiPostRoot<{ success: boolean }>('/api/tickets.php', { action: 'create', project_id: projectId, ...body })),
+    mutationFn: (body: Record<string, string>) => ensureOk(apiPostRoot<{ success: boolean }>('/api/tickets.php', { action: 'create', project_id: projectId, format: 'html', ...body })),
     onSuccess: () => { refresh.tabs(); toast('Ticket creado.'); onCreated(); onClose(); },
   });
   return (
@@ -341,10 +474,15 @@ function NewTicketModal({ onClose, onCreated }: { onClose: () => void; onCreated
       <form className="space-y-3 p-6" onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
-        create.mutate({ title: String(form.get('title') ?? ''), description: String(form.get('description') ?? ''), priority: String(form.get('priority') ?? 'media') });
+        if (isEmptyHtml(description)) { setDescriptionMissing(true); return; }
+        create.mutate({ title: String(form.get('title') ?? ''), description, priority: String(form.get('priority') ?? 'media') });
       }}>
         <div><FieldLabel>Asunto *</FieldLabel><Input name="title" required maxLength={200} autoFocus  /></div>
-        <div><FieldLabel>Descripción *</FieldLabel><textarea name="description" rows={4} required className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" /></div>
+        <div>
+          <FieldLabel>Descripción *</FieldLabel>
+          <RichEditor compact minHeight={110} initialHtml="" onChange={(html) => { setDescription(html); if (!isEmptyHtml(html)) setDescriptionMissing(false); }} placeholder='Describe la incidencia o el cambio… "@" para mencionar' />
+          {descriptionMissing && <p className="mt-1 text-xs text-rose-600">La descripción es obligatoria.</p>}
+        </div>
         <div><FieldLabel>Prioridad</FieldLabel><Select name="priority" defaultValue="media" className="w-full h-9"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="critica">Crítica</option></Select></div>
         {create.isError && <ErrorState message={errorMessage(create.error, 'No se pudo crear el ticket.')} />}
         <ModalActions onCancel={onClose}><LoadingButton type="submit" pending={create.isPending} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Crear ticket</LoadingButton></ModalActions>

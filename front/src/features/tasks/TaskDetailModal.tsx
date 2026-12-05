@@ -9,6 +9,10 @@ import { ErrorState, Select, Skeleton } from '../../components/ui';
 import { CleanInput as Input } from '../../components/clean';
 import { LoadingButton, Modal, useConfirm, useToast } from '../../components/feedback';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
+import { RichEditor } from '../../components/editor/LazyRichEditor';
+import { RichContent } from '../../components/editor/RichContent';
+import { isEmptyHtml } from '../../components/editor/html';
+import { InlineCommentEditor } from '../../components/editor/InlineCommentEditor';
 
 interface MiniTask {
   id: number;
@@ -26,8 +30,11 @@ interface TaskComment {
   author_name: string;
   initials: string;
   raw_content: string;
+  /** HTML seguro para mostrar (editor enriquecido saneado o texto plano escapado) */
+  content?: string;
   image_url: string | null;
   created_at: string;
+  edited_at?: string | null;
   can_manage: boolean;
 }
 
@@ -60,6 +67,8 @@ interface TaskLink {
 
 interface TaskDetailData {
   success: boolean;
+  /** Tarea sin proyecto: no admite subtareas, dependencias, comentarios, checklists ni adjuntos */
+  general?: boolean;
   task: {
     id: number;
     title: string;
@@ -151,26 +160,38 @@ export function TaskDetailModal({
   statuses,
   assignees,
   taskIds = [],
+  projects = [],
+  onProjectAssigned,
   onClose,
   onChanged,
 }: {
   taskId: number | null;
-  projectId: number;
-  projectName?: string;
+  /** null: tarea general sin proyecto (sin subtareas, dependencias, comentarios ni adjuntos) */
+  projectId: number | null;
+  projectName?: string | null;
   statuses: TaskStatus[];
   assignees: Array<{ id: number; name: string }>;
   taskIds?: number[];
+  /** Proyectos a los que se puede pasar una tarea sin proyecto */
+  projects?: Array<{ id: number; name: string }>;
+  /** Una tarea sin proyecto pasó a un proyecto: el padre actualiza el proyecto del modal */
+  onProjectAssigned?: (projectId: number, projectName: string) => void;
   onClose: () => void;
   onChanged?: () => void;
 }) {
   const toast = useToast();
   const confirm = useConfirm();
+  // Las tareas sin proyecto se identifican solo por su id (el servidor resuelve el permiso)
+  const scopeProjectId = projectId ?? '';
   const [currentTaskId, setCurrentTaskId] = useState<number | null>(taskId);
   const [editing, setEditing] = useState(false);
   const [editDirty, setEditDirty] = useState(false);
   const [tab, setTab] = useState<TabKey>('comments');
   const [busy, setBusy] = useState<string | null>(null);
   const [commentText, setCommentText] = useState('');
+  // Cambiar la clave vacía el editor de comentarios tras publicar
+  const [commentEditorKey, setCommentEditorKey] = useState(0);
+  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [commentImage, setCommentImage] = useState<File | null>(null);
   const [commentPreview, setCommentPreview] = useState<string | null>(null);
   const [subtaskOpen, setSubtaskOpen] = useState(false);
@@ -181,11 +202,13 @@ export function TaskDetailModal({
   const [linkFormOpen, setLinkFormOpen] = useState(false);
   const [linkTitle, setLinkTitle] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+  const [targetProjectId, setTargetProjectId] = useState('');
 
   useEffect(() => {
     setCurrentTaskId(taskId);
     setEditing(false);
     setEditDirty(false);
+    setEditingCommentId(null);
     setTab('comments');
     setCommentText('');
     setCommentImage(null);
@@ -193,13 +216,15 @@ export function TaskDetailModal({
     setSubtaskOpen(false);
     setDependencyOpen(false);
     setLinkFormOpen(false);
+    setTargetProjectId('');
   }, [taskId]);
 
   const detailQuery = useQuery({
-    queryKey: ['task-detail', currentTaskId],
+    // El proyecto forma parte de la clave: al asignar uno a una tarea general se vuelve a pedir el detalle
+    queryKey: ['task-detail', currentTaskId, projectId],
     queryFn: () => apiPostRoot<TaskDetailData>('/api/tasks.php', {
       action: 'get_detail',
-      project_id: projectId,
+      project_id: scopeProjectId,
       task_id: currentTaskId ?? 0,
     }),
     enabled: taskId !== null && currentTaskId !== null,
@@ -252,6 +277,28 @@ export function TaskDetailModal({
     }
   };
 
+  const assignProject = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!task || !targetProjectId) return;
+    setBusy('assign-project');
+    try {
+      const result = await apiPostRoot<{ success: boolean; message?: string; project_id: number; project_name: string }>('/api/tasks.php', {
+        action: 'assign_project',
+        task_id: task.id,
+        target_project_id: targetProjectId,
+      });
+      assertSuccess(result);
+      setTargetProjectId('');
+      onChanged?.();
+      onProjectAssigned?.(result.project_id, result.project_name);
+      toast(`Tarea asignada a ${result.project_name}.`);
+    } catch (assignError) {
+      toast(assignError instanceof Error ? assignError.message : 'No se pudo asignar el proyecto.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const openTask = async (nextTaskId: number) => {
     if (editing && editDirty) {
       const discard = await confirm({ title: 'Descartar cambios', description: 'Se perderán los cambios de la tarea que no has guardado.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', tone: 'danger' });
@@ -260,6 +307,7 @@ export function TaskDetailModal({
     setCurrentTaskId(nextTaskId);
     setEditing(false);
     setEditDirty(false);
+    setEditingCommentId(null);
     if (task) clearTaskDraft(task.id);
     setTab('comments');
   };
@@ -268,7 +316,7 @@ export function TaskDetailModal({
     event.preventDefault();
     if (!task) return;
     const form = new FormData(event.currentTarget);
-    const body: Record<string, string | number> = { action: 'update', project_id: projectId, task_id: task.id };
+    const body: Record<string, string | number> = { action: 'update', project_id: scopeProjectId, task_id: task.id };
     form.forEach((value, key) => { body[key] = String(value); });
     body.is_milestone = form.get('is_milestone') === 'on' ? 1 : 0;
     void run('edit', () => apiPostRoot('/api/tasks.php', body), 'Tarea actualizada.').then((ok) => {
@@ -284,7 +332,7 @@ export function TaskDetailModal({
     event.preventDefault();
     if (!task) return;
     const form = event.currentTarget;
-    const body: Record<string, string | number> = { action: 'create_subtask', project_id: projectId, parent_task_id: task.id };
+    const body: Record<string, string | number> = { action: 'create_subtask', project_id: scopeProjectId, parent_task_id: task.id };
     new FormData(form).forEach((value, key) => { body[key] = String(value); });
     void run('subtask', () => apiPostRoot('/api/tasks.php', body), 'Subtarea creada.').then((ok) => {
       if (ok) {
@@ -299,7 +347,7 @@ export function TaskDetailModal({
     if (!task || dependencyId === '') return;
     void run('dependency', () => apiPostRoot('/api/tasks.php', {
       action: 'add_dependency',
-      project_id: projectId,
+      project_id: scopeProjectId,
       task_id: task.id,
       depends_on_task_id: dependencyId,
     }), 'Dependencia añadida.').then((ok) => {
@@ -314,23 +362,24 @@ export function TaskDetailModal({
     if (!task) return;
     void run(`dependency-${dependsOnTaskId}`, () => apiPostRoot('/api/tasks.php', {
       action: 'remove_dependency',
-      project_id: projectId,
+      project_id: scopeProjectId,
       task_id: task.id,
       depends_on_task_id: dependsOnTaskId,
     }), 'Dependencia eliminada.');
   };
 
-  const addComment = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!task || (commentText.trim() === '' && !commentImage)) return;
+  const addComment = (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault();
+    if (!task || (isEmptyHtml(commentText) && !commentImage)) return;
     const form = new FormData();
     form.set('action', 'create');
-    form.set('project_id', String(projectId));
+    form.set('project_id', String(scopeProjectId));
     form.set('task_id', String(task.id));
-    form.set('content', commentText.trim());
+    form.set('content', commentText);
+    form.set('format', 'html');
     if (commentImage) form.set('image', commentImage);
     void run('comment', () => apiUploadRoot('/api/comments.php', form), 'Comentario publicado.').then((ok) => {
-      if (ok) { setCommentText(''); clearCommentImage(); }
+      if (ok) { setCommentText(''); clearCommentImage(); setCommentEditorKey((key) => key + 1); }
     });
   };
 
@@ -349,12 +398,22 @@ export function TaskDetailModal({
     setCommentPreview(URL.createObjectURL(file));
   };
 
+  const saveComment = (commentId: number, content: string) => {
+    void run(`comment-edit-${commentId}`, () => apiPostRoot('/api/comments.php', {
+      action: 'update',
+      project_id: scopeProjectId,
+      comment_id: commentId,
+      content,
+      format: 'html',
+    }), 'Comentario actualizado.').then((ok) => { if (ok) setEditingCommentId(null); });
+  };
+
   const deleteComment = async (commentId: number) => {
     if (!task) return;
     if (!(await confirm({ title: 'Eliminar comentario', description: 'El comentario se eliminará de la tarea.', confirmLabel: 'Eliminar', tone: 'danger' }))) return;
     await run(`comment-delete-${commentId}`, () => apiPostRoot('/api/comments.php', {
       action: 'delete',
-      project_id: projectId,
+      project_id: scopeProjectId,
       comment_id: commentId,
     }), 'Comentario eliminado.');
   };
@@ -364,7 +423,7 @@ export function TaskDetailModal({
     if (!task || newChecklist.trim() === '') return;
     void run('checklist', () => apiPostRoot('/api/checklists.php', {
       action: 'create_checklist',
-      project_id: projectId,
+      project_id: scopeProjectId,
       task_id: task.id,
       title: newChecklist.trim(),
     }), 'Checklist creado.').then((ok) => { if (ok) setNewChecklist(''); });
@@ -376,7 +435,7 @@ export function TaskDetailModal({
     if (title === '') return;
     void run(`checklist-item-${checklistId}`, () => apiPostRoot('/api/checklists.php', {
       action: 'add_item',
-      project_id: projectId,
+      project_id: scopeProjectId,
       checklist_id: checklistId,
       title,
     }), 'Paso añadido.').then((ok) => {
@@ -387,7 +446,7 @@ export function TaskDetailModal({
   const toggleChecklistItem = (itemId: number, completed: boolean) => {
     void run(`checklist-toggle-${itemId}`, () => apiPostRoot('/api/checklists.php', {
       action: 'toggle_item',
-      project_id: projectId,
+      project_id: scopeProjectId,
       item_id: itemId,
       is_completed: completed ? 1 : 0,
     }));
@@ -396,7 +455,7 @@ export function TaskDetailModal({
   const deleteChecklistItem = (itemId: number) => {
     void run(`checklist-item-delete-${itemId}`, () => apiPostRoot('/api/checklists.php', {
       action: 'delete_item',
-      project_id: projectId,
+      project_id: scopeProjectId,
       item_id: itemId,
     }), 'Paso eliminado.');
   };
@@ -405,7 +464,7 @@ export function TaskDetailModal({
     if (!(await confirm({ title: 'Eliminar checklist', description: title, confirmLabel: 'Eliminar', tone: 'danger' }))) return;
     await run(`checklist-delete-${checklistId}`, () => apiPostRoot('/api/checklists.php', {
       action: 'delete_checklist',
-      project_id: projectId,
+      project_id: scopeProjectId,
       checklist_id: checklistId,
     }), 'Checklist eliminado.');
   };
@@ -417,7 +476,7 @@ export function TaskDetailModal({
     if (!input?.files?.[0]) return;
     const data = new FormData();
     data.set('action', 'upload');
-    data.set('project_id', String(projectId));
+    data.set('project_id', String(scopeProjectId));
     data.set('task_id', String(task.id));
     data.set('attachment', input.files[0]);
     void run('file-upload', () => apiUploadRoot('/api/files.php', data), 'Archivo subido.').then((ok) => {
@@ -429,7 +488,7 @@ export function TaskDetailModal({
     if (!(await confirm({ title: 'Eliminar archivo', description: name, confirmLabel: 'Eliminar', tone: 'danger' }))) return;
     await run(`file-delete-${fileId}`, () => apiPostRoot('/api/files.php', {
       action: 'delete',
-      project_id: projectId,
+      project_id: scopeProjectId,
       file_id: fileId,
     }), 'Archivo eliminado.');
   };
@@ -439,7 +498,7 @@ export function TaskDetailModal({
     if (!task || linkTitle.trim() === '' || linkUrl.trim() === '') return;
     void run('link', () => apiPostRoot('/api/links.php', {
       action: 'create',
-      project_id: projectId,
+      project_id: scopeProjectId,
       task_id: task.id,
       title: linkTitle.trim(),
       url: linkUrl.trim(),
@@ -455,7 +514,7 @@ export function TaskDetailModal({
   const deleteLink = (linkId: number) => {
     void run(`link-delete-${linkId}`, () => apiPostRoot('/api/links.php', {
       action: 'delete',
-      project_id: projectId,
+      project_id: scopeProjectId,
       link_id: linkId,
     }), 'Enlace eliminado.');
   };
@@ -465,7 +524,7 @@ export function TaskDetailModal({
     if (!(await confirm({ title: 'Eliminar tarea', description: task.raw_title, confirmLabel: 'Eliminar', tone: 'danger' }))) return;
     setBusy('delete-task');
     try {
-      await apiPostRoot('/api/tasks.php', { action: 'delete', project_id: projectId, task_id: task.id });
+      await apiPostRoot('/api/tasks.php', { action: 'delete', project_id: scopeProjectId, task_id: task.id });
       onChanged?.();
       onClose();
       toast('Tarea eliminada.');
@@ -518,6 +577,20 @@ export function TaskDetailModal({
 
         {detail && task && (
           <div className="space-y-5">
+            {detail.general && (
+              <div className="space-y-2.5 rounded-2xl bg-slate-50 px-3.5 py-3">
+                <p className="text-xs text-slate-500">Tarea sin proyecto. Asígnale un proyecto para usar subtareas, dependencias, comentarios, checklists y adjuntos.</p>
+                {permissions?.can_edit && projects.length > 0 && (
+                  <form onSubmit={assignProject} className="flex flex-wrap items-center gap-2">
+                    <Select value={targetProjectId} onChange={(event) => setTargetProjectId(event.target.value)} aria-label="Proyecto para la tarea" className="h-8 min-w-0 flex-1 px-3 text-xs sm:max-w-xs">
+                      <option value="">Selecciona un proyecto…</option>
+                      {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                    </Select>
+                    <LoadingButton type="submit" pending={busy === 'assign-project'} pendingLabel="Asignando…" disabled={!targetProjectId} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 px-3.5 text-xs font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25">Asignar proyecto</LoadingButton>
+                  </form>
+                )}
+              </div>
+            )}
             {detail.parent && (
               <p className="flex items-center gap-1 text-xs text-slate-500">
                 <ListTree className="h-3.5 w-3.5" /> Subtarea de{' '}
@@ -607,7 +680,7 @@ export function TaskDetailModal({
               </div>
             )}
 
-            {!permissions?.is_cliente && (
+            {!permissions?.is_cliente && !detail.general && (
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <section className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-2xs">
                   <div className="mb-3 flex items-center justify-between gap-2">
@@ -680,7 +753,7 @@ export function TaskDetailModal({
               </div>
             )}
 
-            {!permissions?.is_cliente && (
+            {!permissions?.is_cliente && !detail.general && (
               <div className="space-y-4 border-t border-slate-100 pt-4">
                 <div className="flex items-center gap-5 border-b border-slate-100 text-xs font-medium">
                   {TABS.map((item) => {
@@ -698,7 +771,16 @@ export function TaskDetailModal({
                 {tab === 'comments' && (
                   <div className="space-y-3">
                     <form onSubmit={addComment} className="space-y-2 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
-                      <textarea value={commentText} onChange={(event) => setCommentText(event.target.value)} onPaste={(event) => { const pasted = Array.from(event.clipboardData.files).find((file) => file.type.startsWith('image/')); if (pasted) { event.preventDefault(); pickCommentImage(pasted); } }} rows={2} placeholder="Escribe un comentario en esta tarea…" className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs leading-relaxed focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15" />
+                      <RichEditor
+                        key={`${task.id}-${commentEditorKey}`}
+                        compact
+                        minHeight={56}
+                        initialHtml=""
+                        onChange={setCommentText}
+                        onSubmit={() => addComment()}
+                        onPasteFiles={(files) => { const pasted = files.find((file) => file.type.startsWith('image/')); if (!pasted) return false; pickCommentImage(pasted); return true; }}
+                        placeholder='Escribe un comentario… "@" para mencionar, Ctrl + Enter para enviar'
+                      />
                       {commentPreview && (
                         <div className="relative inline-block">
                           <img src={commentPreview} alt="Vista previa" className="max-h-32 rounded-lg border border-slate-200" />
@@ -710,7 +792,7 @@ export function TaskDetailModal({
                           <ImageIcon className="h-3.5 w-3.5" />Imagen
                           <input type="file" accept={COMMENT_IMAGE_ACCEPT} className="hidden" onChange={(event) => { pickCommentImage(event.target.files?.[0]); event.target.value = ''; }} />
                         </label>
-                        <LoadingButton type="submit" pending={busy === 'comment'} disabled={commentText.trim() === '' && !commentImage} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Enviar comentario</LoadingButton>
+                        <LoadingButton type="submit" pending={busy === 'comment'} disabled={isEmptyHtml(commentText) && !commentImage} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 h-8 px-3.5 text-xs">Enviar comentario</LoadingButton>
                       </div>
                     </form>
                     {detail.comments.length === 0 && <p className="py-4 text-center text-xs text-slate-500">Sin comentarios todavía.</p>}
@@ -722,10 +804,21 @@ export function TaskDetailModal({
                             <p className="text-xs font-medium text-slate-900">{comment.author_name}</p>
                             <div className="flex items-center gap-1">
                               <span className="text-xs text-slate-500">{comment.created_at}</span>
+                              {comment.edited_at && <span className="text-xs text-slate-400" title={`Editado ${comment.edited_at}`}>(editado)</span>}
+                              {comment.can_manage && editingCommentId !== comment.id && <button type="button" onClick={() => setEditingCommentId(comment.id)} className="rounded p-0.5 text-slate-300 transition hover:text-brand-600" title="Editar comentario" aria-label="Editar comentario"><Pencil className="h-3 w-3" /></button>}
                               {comment.can_manage && <button type="button" onClick={() => deleteComment(comment.id)} disabled={busy === `comment-delete-${comment.id}`} className="rounded p-0.5 text-slate-300 transition hover:text-rose-600 disabled:opacity-50" title="Eliminar comentario"><Trash2 className="h-3 w-3" /></button>}
                             </div>
                           </div>
-                          <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-600">{comment.raw_content}</p>
+                          {editingCommentId === comment.id ? (
+                            <InlineCommentEditor
+                              initialHtml={comment.content ?? ''}
+                              allowEmpty={Boolean(comment.image_url)}
+                              pending={busy === `comment-edit-${comment.id}`}
+                              minHeight={48}
+                              onSave={(content) => saveComment(comment.id, content)}
+                              onCancel={() => setEditingCommentId(null)}
+                            />
+                          ) : comment.raw_content && <RichContent html={comment.content ?? ''} className="mt-1 !text-xs text-slate-600" />}
                           {comment.image_url && <a href={rootUrl(comment.image_url)} target="_blank" rel="noreferrer"><img src={rootUrl(comment.image_url)} alt="Adjunto del comentario" className="mt-2 max-h-48 rounded-lg border border-slate-200 object-cover" /></a>}
                         </div>
                       </div>

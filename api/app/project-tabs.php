@@ -45,10 +45,14 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         'taskTitle' => $row['task_title'],
         'userId' => $row['user_id'] !== null ? (int)$row['user_id'] : null,
         'content' => $row['content'],
+        // HTML seguro para mostrar (editor enriquecido ya saneado o texto plano escapado)
+        'html' => \App\Support\CommentContent::render((string)$row['content'], (string)($row['content_format'] ?? 'text')),
+        'format' => (string)($row['content_format'] ?? 'text'),
         'imagePath' => $row['image_path'] ? '/uploads/' . ltrim($row['image_path'], '/') : null,
         'user' => $row['user_name'] ?? 'Sistema',
         'avatarUrl' => $avatar !== '' ? '/' . ltrim($avatar, '/') : null,
         'createdAt' => $row['created_at'],
+        'editedAt' => $row['edited_at'] ?? null,
     ];
 }
 
@@ -115,6 +119,8 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         'id' => (int)$row['id'],
         'title' => $row['title'],
         'description' => $row['description'],
+        // HTML seguro para mostrar (editor enriquecido ya saneado o texto plano escapado)
+        'descriptionHtml' => \App\Support\CommentContent::render((string)$row['description'], (string)($row['description_format'] ?? 'text')),
         'priority' => $row['priority'],
         'status' => $row['status'],
         'user' => $row['user_name'],
@@ -123,6 +129,9 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         'externalRequesterName' => $row['external_requester_name'] ?? null,
         'externalUrl' => $row['external_url'] ?? null,
         'repliesCount' => (int)($row['replies_count'] ?? 0),
+        'descriptionEditedAt' => $row['description_edited_at'] ?? null,
+        // Editar la descripción: el autor del ticket o quien puede eliminar tickets
+        'canEdit' => (int)$row['user_id'] === $userId || canDeleteProjectTickets($projectId, $userId, $role),
     ];
 }
 

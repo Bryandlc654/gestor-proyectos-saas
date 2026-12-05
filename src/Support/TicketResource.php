@@ -15,7 +15,9 @@ final class TicketResource
             'id' => (int)$row['id'],
             'project_id' => (int)$row['project_id'],
             'title' => (string)$row['title'],
-            'description' => (string)$row['description'],
+            // description es siempre texto plano (contrato estable de la API); description_html es HTML seguro
+            'description' => self::descriptionText($row),
+            'description_html' => CommentContent::render((string)$row['description'], (string)($row['description_format'] ?? 'text')),
             'priority' => (string)$row['priority'],
             'status' => (string)$row['status'],
             'external_source' => $row['external_source'] !== null ? (string)$row['external_source'] : null,
@@ -36,5 +38,12 @@ final class TicketResource
                 'project' => '/project/' . (int)$row['project_id'],
             ],
         ];
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function descriptionText(array $row): string
+    {
+        $description = (string)$row['description'];
+        return ($row['description_format'] ?? 'text') === 'html' ? HtmlSanitizer::toText($description) : $description;
     }
 }

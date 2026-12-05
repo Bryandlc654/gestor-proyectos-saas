@@ -21,6 +21,9 @@ import { MENTION_KIND_LABEL, type MentionItem } from './mentions';
 // Menú flotante reutilizable para "/" y "@"
 // ------------------------------------------------------------------------------------------------
 
+/** Menús "/" y "@" abiertos: mientras haya alguno, Enter elige una opción en lugar de enviar. */
+let openSuggestionMenus = 0;
+
 function popupRenderer<I>(toMenu: (item: I) => SuggestionMenuItem, empty: string) {
   return () => {
     let component: ReactRenderer<SuggestionMenuHandle, Parameters<typeof SuggestionMenu>[0]> | null = null;
@@ -44,6 +47,7 @@ function popupRenderer<I>(toMenu: (item: I) => SuggestionMenuItem, empty: string
 
     return {
       onStart: (props: SuggestionProps<I>) => {
+        openSuggestionMenus++;
         container = document.createElement('div');
         container.style.position = 'fixed';
         container.style.zIndex = '70';
@@ -64,6 +68,7 @@ function popupRenderer<I>(toMenu: (item: I) => SuggestionMenuItem, empty: string
         return component?.ref?.onKeyDown(props.event) ?? false;
       },
       onExit: () => {
+        openSuggestionMenus = Math.max(0, openSuggestionMenus - 1);
         component?.destroy();
         container?.remove();
         component = null;
@@ -123,12 +128,21 @@ const SlashCommand = Extension.create({
 
 const MENTION_ICON: Record<string, string> = { user: '👤', project: '📁', task: '☑️', wiki: '📄', company: '🏢', deal: '🤝' };
 
-export function RichEditor({ initialHtml, onChange, onSave, placeholder, minHeight = 360 }: {
+export function RichEditor({ initialHtml, onChange, onSave, onSubmit, submitOnEnter = false, onPasteFiles, placeholder, minHeight = 360, compact = false, autoFocus = false }: {
   initialHtml: string;
   onChange: (html: string) => void;
   onSave?: () => void;
+  /** Ctrl/Cmd + Enter (comentarios) */
+  onSubmit?: () => void;
+  /** Como en un chat: Enter envía (onSubmit) y Shift + Enter hace un salto de línea */
+  submitOnEnter?: boolean;
+  /** Archivos pegados (p. ej. una captura); devuelve true si los gestiona */
+  onPasteFiles?: (files: File[]) => boolean;
   placeholder?: string;
   minHeight?: number;
+  /** Versión para comentarios: barra reducida (sin títulos ni tablas) y menos alto */
+  compact?: boolean;
+  autoFocus?: boolean;
 }) {
   const editor = useEditor({
     immediatelyRender: true,
@@ -169,6 +183,7 @@ export function RichEditor({ initialHtml, onChange, onSave, placeholder, minHeig
       SlashCommand,
     ],
     content: initialHtml || '',
+    autofocus: autoFocus ? 'end' : false,
     editorProps: {
       attributes: { class: 'rich-content md-content focus:outline-none', style: `min-height:${minHeight}px` },
       handleKeyDown: (_view, event) => {
@@ -177,6 +192,21 @@ export function RichEditor({ initialHtml, onChange, onSave, placeholder, minHeig
           onSave?.();
           return true;
         }
+        if (onSubmit && (event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+          event.preventDefault();
+          onSubmit();
+          return true;
+        }
+        if (onSubmit && submitOnEnter && event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.isComposing && openSuggestionMenus === 0) {
+          event.preventDefault();
+          onSubmit();
+          return true;
+        }
+        return false;
+      },
+      handlePaste: (_view, event) => {
+        const files = Array.from(event.clipboardData?.files ?? []);
+        if (files.length > 0 && onPasteFiles) return onPasteFiles(files);
         return false;
       },
     },
@@ -187,8 +217,8 @@ export function RichEditor({ initialHtml, onChange, onSave, placeholder, minHeig
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white focus-within:border-brand-400 focus-within:ring-2 focus-within:ring-brand-500/10">
-      <Toolbar editor={editor} />
-      <div className="px-4 py-3 sm:px-5">
+      <Toolbar editor={editor} compact={compact} />
+      <div className={compact ? 'px-3 py-2' : 'px-4 py-3 sm:px-5'}>
         <EditorContent editor={editor} />
       </div>
     </div>
@@ -212,7 +242,7 @@ function ToolButton({ active, onClick, title, children, disabled }: { active?: b
   );
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+function Toolbar({ editor, compact = false }: { editor: Editor; compact?: boolean }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState('');
   const chain = () => editor.chain().focus();
@@ -240,8 +270,8 @@ function Toolbar({ editor }: { editor: Editor }) {
         <ToolButton title="Tachado" active={editor.isActive('strike')} onClick={() => chain().toggleStrike().run()}><Strikethrough className="h-3.5 w-3.5" /></ToolButton>
         <ToolButton title="Resaltar" active={editor.isActive('highlight')} onClick={() => chain().toggleHighlight().run()}><Highlighter className="h-3.5 w-3.5" /></ToolButton>
         {sep}
-        <ToolButton title="Título 2" active={editor.isActive('heading', { level: 2 })} onClick={() => chain().toggleHeading({ level: 2 }).run()}><Heading2 className="h-3.5 w-3.5" /></ToolButton>
-        <ToolButton title="Título 3" active={editor.isActive('heading', { level: 3 })} onClick={() => chain().toggleHeading({ level: 3 }).run()}><Heading3 className="h-3.5 w-3.5" /></ToolButton>
+        {!compact && <ToolButton title="Título 2" active={editor.isActive('heading', { level: 2 })} onClick={() => chain().toggleHeading({ level: 2 }).run()}><Heading2 className="h-3.5 w-3.5" /></ToolButton>}
+        {!compact && <ToolButton title="Título 3" active={editor.isActive('heading', { level: 3 })} onClick={() => chain().toggleHeading({ level: 3 }).run()}><Heading3 className="h-3.5 w-3.5" /></ToolButton>}
         <ToolButton title="Lista" active={editor.isActive('bulletList')} onClick={() => chain().toggleBulletList().run()}><List className="h-3.5 w-3.5" /></ToolButton>
         <ToolButton title="Lista numerada" active={editor.isActive('orderedList')} onClick={() => chain().toggleOrderedList().run()}><ListOrdered className="h-3.5 w-3.5" /></ToolButton>
         <ToolButton title="Lista de tareas" active={editor.isActive('taskList')} onClick={() => chain().toggleTaskList().run()}><ListChecks className="h-3.5 w-3.5" /></ToolButton>
@@ -251,7 +281,7 @@ function Toolbar({ editor }: { editor: Editor }) {
         <ToolButton title="Enlace" active={editor.isActive('link')} onClick={() => { setLinkValue(String(editor.getAttributes('link').href ?? '')); setLinkOpen((value) => !value); }}><Link2 className="h-3.5 w-3.5" /></ToolButton>
         {editor.isActive('link') && <ToolButton title="Quitar enlace" onClick={() => chain().extendMarkRange('link').unsetLink().run()}><Unlink className="h-3.5 w-3.5" /></ToolButton>}
         <ToolButton title="Mencionar (@)" onClick={() => chain().insertContent('@').run()}><AtSign className="h-3.5 w-3.5" /></ToolButton>
-        <ToolButton title="Insertar tabla" onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table2 className="h-3.5 w-3.5" /></ToolButton>
+        {!compact && <ToolButton title="Insertar tabla" onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table2 className="h-3.5 w-3.5" /></ToolButton>}
         {inTable && (
           <>
             {sep}
