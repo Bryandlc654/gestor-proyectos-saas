@@ -142,7 +142,8 @@ final class NotificationService
         );
     }
 
-    public function sendInvitation(string $email, string $agencyName, string $role, string $token): void
+    /** Devuelve si el servidor de correo aceptó el mensaje. */
+    public function sendInvitation(string $email, string $agencyName, string $role, string $token): bool
     {
         $link = $this->absoluteUrl('invite?token=' . urlencode($token));
         $roleLabel = self::ROLE_LABELS[$role] ?? $role;
@@ -167,7 +168,7 @@ final class NotificationService
             'app_url' => $this->baseUrl,
         ]);
 
-        $this->mailer->send($email, 'Invitación a ' . $agencyName . ' en ' . $this->appName, $text, $html);
+        return $this->mailer->send($email, 'Invitación a ' . $agencyName . ' en ' . $this->appName, $text, $html);
     }
 
     /** @return array{0: string, 1: string} [texto plano, html] */

@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronLeft, ChevronRight, Copy, Crown, FolderCheck, Mail, Send, ShieldCheck, Trash2, UserCog, UserPlus, Users, Wrench, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Copy, Crown, Eye, EyeOff, FolderCheck, Mail, MailCheck, Send, ShieldCheck, Trash2, UserCog, UserPlus, Users, Wand2, Wrench, X } from 'lucide-react';
 import { useState } from 'react';
 import { ErrorState, Skeleton } from '../../components/ui';
-import { Avatar, CheckList, CleanButton, CleanCard, CleanInput, FieldLabel, IconButton, Pill, PillSelect, SearchField, UnderlineTabs, type PillTone, type TabItem } from '../../components/clean';
+import { Avatar, CheckList, CleanButton, CleanCard, CleanInput, FieldLabel, IconButton, Pill, PillSelect, SearchField, Switch, UnderlineTabs, type PillTone, type TabItem } from '../../components/clean';
 import { Modal, useConfirm, useDialog, useToast } from '../../components/feedback';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { apiGet, apiPost } from '../../lib/api';
@@ -44,6 +44,22 @@ export function UsersPage() {
     setNewUserOpen(false);
   };
   const [newUserRole, setNewUserRole] = useState<RoleKey>('cliente');
+  // Contraseña: la crea la persona con un enlace por correo, o la escribe/genera la administración
+  const [personCreatesPassword, setPersonCreatesPassword] = useState(true);
+  const [newPassword, setNewPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordCopied, setPasswordCopied] = useState(false);
+  const [sendWelcome, setSendWelcome] = useState(true);
+  const resetNewUserForm = () => {
+    setNewUserRole('cliente');
+    setNewUserProjects([]);
+    setPersonCreatesPassword(true);
+    setNewPassword('');
+    setShowPassword(false);
+    setPasswordCopied(false);
+    setSendWelcome(true);
+  };
+  const [inviteEmailSent, setInviteEmailSent] = useState<boolean | null>(null);
   // El enlace solo se muestra una vez: avisar si se cierra sin copiarlo.
   const closeInvite = async () => {
     if (inviteLink && !linkCopied && !(await confirm({ title: 'Cerrar sin copiar el enlace', description: 'Por seguridad no se volverá a mostrar. Si lo pierdes, tendrás que revocar la invitación y crear otra.', confirmLabel: 'Cerrar', cancelLabel: 'Volver', tone: 'danger' }))) return;
@@ -65,15 +81,22 @@ export function UsersPage() {
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['users'] });
 
   const createUser = useMutation({
-    mutationFn: (body: Record<string, string>) => apiPost<{ success: boolean }>('users.php', { action: 'create_user', ...body }),
-    onSuccess: () => {
+    mutationFn: (body: Record<string, string>) => apiPost<{ success: boolean; emailRequested: boolean; emailSent: boolean }>('users.php', { action: 'create_user', ...body }),
+    onSuccess: (result, body) => {
       setNewUserDirty(false);
       setNewUserOpen(false);
-      setNewUserProjects([]);
-      setNewUserRole('cliente');
+      resetNewUserForm();
       refresh();
-      toast('Usuario creado correctamente.');
+      if (!result.emailRequested) toast('Usuario creado. Recuerda darle su contraseña.');
+      else if (result.emailSent) toast(body.password_mode === 'invite' ? `Usuario creado. Le enviamos a ${body.email} un enlace para crear su contraseña.` : `Usuario creado. Le enviamos un correo de bienvenida a ${body.email}.`);
+      else toast('Usuario creado, pero no se pudo enviar el correo. Usa «Enviar acceso por correo» en su fila para reintentarlo.', 'error');
     },
+  });
+
+  const sendAccess = useMutation({
+    mutationFn: (userId: number) => apiPost<{ success: boolean }>('users.php', { action: 'send_access', target_user_id: userId }),
+    onSuccess: () => toast('Correo enviado: tiene 7 días para crear su contraseña.'),
+    onError: (error) => toast(error instanceof Error ? error.message : 'No se pudo enviar el correo.', 'error'),
   });
 
   const updateRole = useMutation({
@@ -95,6 +118,7 @@ export function UsersPage() {
     mutationFn: (body: Record<string, string>) => apiPost<InvitationResult>('users.php', { action: 'create_invitation', ...body }),
     onSuccess: (result) => {
       setInviteLink(`${window.location.origin}${result.invitePath}`);
+      setInviteEmailSent(result.emailSent ?? null);
       setCopied(false);
       setLinkCopied(false);
       refresh();
@@ -147,7 +171,7 @@ export function UsersPage() {
             Invitar
             {data.invitations.length > 0 && <span className="rounded-full bg-slate-100 px-1.5 text-[11px] tabular-nums text-slate-600">{data.invitations.length}</span>}
           </CleanButton>
-          <CleanButton icon={<UserPlus className="h-4 w-4" />} onClick={() => { setNewUserDirty(false); setNewUserRole('cliente'); setNewUserProjects([]); createUser.reset(); setNewUserOpen(true); }} aria-haspopup="dialog">Nuevo usuario</CleanButton>
+          <CleanButton icon={<UserPlus className="h-4 w-4" />} onClick={() => { setNewUserDirty(false); resetNewUserForm(); createUser.reset(); setNewUserOpen(true); }} aria-haspopup="dialog">Nuevo usuario</CleanButton>
         </div>
       </div>
 
@@ -157,7 +181,7 @@ export function UsersPage() {
           <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"><Send className="h-4 w-4" /></span>
           <div className="min-w-0 flex-1">
             <h2 id="invite-title" className="text-base font-semibold text-slate-900">Invitar por enlace</h2>
-            <p className="text-xs text-slate-500">La persona crea su propia contraseña. El enlace caduca en 7 días y sirve una sola vez.</p>
+            <p className="text-xs text-slate-500">Le enviamos el enlace por correo y la persona crea su propia contraseña. Caduca en 7 días y sirve una sola vez.</p>
           </div>
           <IconButton label="Cerrar" onClick={() => void closeInvite()}><X className="h-4 w-4" /></IconButton>
         </div>
@@ -180,8 +204,12 @@ export function UsersPage() {
           {createInvitation.isError && <div className="mt-4"><ErrorState message={createInvitation.error instanceof Error ? createInvitation.error.message : 'No se pudo crear la invitación.'} /></div>}
 
           {inviteLink && (
-            <div className="mt-5 rounded-2xl bg-emerald-50 p-4">
-              <p className="text-xs font-medium text-emerald-800">Enlace listo. Cópialo y envíaselo: por seguridad no se volverá a mostrar.</p>
+            <div className={`mt-5 rounded-2xl p-4 ${inviteEmailSent === false ? 'bg-amber-50' : 'bg-emerald-50'}`}>
+              <p className={`text-xs font-medium ${inviteEmailSent === false ? 'text-amber-900' : 'text-emerald-800'}`}>
+                {inviteEmailSent === false
+                  ? 'No se pudo enviar el correo. Copia el enlace y envíaselo tú (por WhatsApp, por ejemplo): por seguridad no se volverá a mostrar.'
+                  : 'Invitación enviada por correo. Si no le llega (revisa también spam), copia el enlace y envíaselo: por seguridad no se volverá a mostrar.'}
+              </p>
               <div className="mt-2 flex gap-2">
                 <CleanInput readOnly value={inviteLink} aria-label="Enlace de invitación" onFocus={(event) => event.currentTarget.select()} className="border-emerald-200 text-xs" />
                 <CleanButton variant="secondary" icon={copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />} onClick={async () => {
@@ -223,7 +251,7 @@ export function UsersPage() {
           <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"><UserPlus className="h-4 w-4" /></span>
           <div className="min-w-0 flex-1">
             <h2 id="new-user-title" className="text-base font-semibold text-slate-900">Nuevo usuario</h2>
-            <p className="text-xs text-slate-500">Crea la cuenta con una contraseña inicial y elige qué puede ver.</p>
+            <p className="text-xs text-slate-500">Crea la cuenta, elige qué puede ver y cómo recibe su contraseña.</p>
           </div>
           <IconButton label="Cerrar" onClick={() => void closeNewUser()}><X className="h-4 w-4" /></IconButton>
         </div>
@@ -233,7 +261,9 @@ export function UsersPage() {
             createUser.mutate({
               name: String(form.get('name') ?? ''),
               email: String(form.get('email') ?? ''),
-              password: String(form.get('password') ?? ''),
+              password_mode: personCreatesPassword ? 'invite' : 'set',
+              password: personCreatesPassword ? '' : newPassword,
+              send_email: personCreatesPassword || sendWelcome ? '1' : '0',
               role: newUserRole,
               project_ids: JSON.stringify(newUserRole === 'admin' ? [] : newUserProjects),
             });
@@ -249,9 +279,49 @@ export function UsersPage() {
                   <FieldLabel htmlFor="new-email">Correo electrónico</FieldLabel>
                   <CleanInput id="new-email" name="email" type="email" required placeholder="usuario@empresa.com" autoComplete="off" />
                 </div>
-                <div>
-                  <FieldLabel htmlFor="new-password" hint="Mínimo 8 caracteres">Contraseña inicial</FieldLabel>
-                  <CleanInput id="new-password" name="password" type="password" minLength={8} required placeholder="••••••••" autoComplete="new-password" />
+                <div className="space-y-3 rounded-2xl border border-slate-200/80 p-3.5">
+                  <Switch
+                    checked={personCreatesPassword}
+                    onChange={(value) => { setPersonCreatesPassword(value); setNewUserDirty(true); }}
+                    label="Que la persona cree su contraseña"
+                    description={personCreatesPassword ? 'Le enviaremos por correo un enlace para crearla (válido 7 días).' : 'Tú escribes o generas la contraseña inicial.'}
+                  />
+                  {!personCreatesPassword && (
+                    <>
+                      <div>
+                        <FieldLabel htmlFor="new-password" hint="Mínimo 8 caracteres">Contraseña inicial</FieldLabel>
+                        <div className="flex gap-2">
+                          <div className="relative min-w-0 flex-1">
+                            <CleanInput
+                              id="new-password"
+                              name="password"
+                              type={showPassword ? 'text' : 'password'}
+                              minLength={8}
+                              required
+                              value={newPassword}
+                              onChange={(event) => { setNewPassword(event.target.value); setPasswordCopied(false); }}
+                              placeholder="••••••••"
+                              autoComplete="new-password"
+                              className="pr-9 font-mono"
+                            />
+                            <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-slate-700" aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} title={showPassword ? 'Ocultar' : 'Mostrar'}>
+                              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </button>
+                          </div>
+                          <CleanButton variant="secondary" icon={<Wand2 className="h-4 w-4" />} onClick={() => { setNewPassword(generatePassword()); setShowPassword(true); setPasswordCopied(false); setNewUserDirty(true); }} title="Generar una contraseña segura">Generar</CleanButton>
+                          <IconButton label={passwordCopied ? 'Copiada' : 'Copiar contraseña'} disabled={newPassword === ''} onClick={async () => { try { await navigator.clipboard.writeText(newPassword); setPasswordCopied(true); } catch { /* portapapeles no disponible */ } }} className="h-9 w-9 border border-slate-200 bg-white">
+                            {passwordCopied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                          </IconButton>
+                        </div>
+                      </div>
+                      <Switch
+                        checked={sendWelcome}
+                        onChange={(value) => { setSendWelcome(value); setNewUserDirty(true); }}
+                        label="Enviar correo de bienvenida"
+                        description="Le avisamos de que su cuenta está lista. La contraseña no va en el correo: compártela tú."
+                      />
+                    </>
+                  )}
                 </div>
               </div>
               <div>
@@ -335,6 +405,7 @@ export function UsersPage() {
                         <td className="whitespace-nowrap px-4 py-3.5 text-xs tabular-nums text-slate-500">{formatDate(user.createdAt)}</td>
                         <td className="whitespace-nowrap px-5 py-3.5">
                           <div className="flex items-center justify-end gap-0.5">
+                            {!isSelf && <IconButton label={`Enviar acceso por correo a ${user.name}`} disabled={sendAccess.isPending} onClick={async () => { if (await confirm({ title: `Enviar acceso a ${user.name}`, description: `Le enviaremos a ${user.email} un enlace para crear su contraseña (válido 7 días). Su contraseña actual sigue valiendo hasta que lo use.`, confirmLabel: 'Enviar correo', tone: 'default' })) sendAccess.mutate(user.id); }}><MailCheck className="h-4 w-4" /></IconButton>}
                             {user.role !== 'admin' && <IconButton label={`Editar proyectos de ${user.name}`} onClick={() => openAssign(user)}><FolderCheck className="h-4 w-4" /></IconButton>}
                             {!isSelf && <IconButton label={`Eliminar a ${user.name}`} tone="danger" disabled={deleteUser.isPending} onClick={() => void askDelete(user)}><Trash2 className="h-4 w-4" /></IconButton>}
                           </div>
@@ -365,7 +436,8 @@ export function UsersPage() {
                     <div className="flex items-center justify-between gap-2 pl-12">
                       <ProjectSummary user={user} compact />
                       <div className="flex shrink-0 items-center gap-0.5">
-                        {user.role !== 'admin' && <IconButton label={`Editar proyectos de ${user.name}`} onClick={() => openAssign(user)}><FolderCheck className="h-4 w-4" /></IconButton>}
+                        {!isSelf && <IconButton label={`Enviar acceso por correo a ${user.name}`} disabled={sendAccess.isPending} onClick={async () => { if (await confirm({ title: `Enviar acceso a ${user.name}`, description: `Le enviaremos a ${user.email} un enlace para crear su contraseña (válido 7 días). Su contraseña actual sigue valiendo hasta que lo use.`, confirmLabel: 'Enviar correo', tone: 'default' })) sendAccess.mutate(user.id); }}><MailCheck className="h-4 w-4" /></IconButton>}
+                            {user.role !== 'admin' && <IconButton label={`Editar proyectos de ${user.name}`} onClick={() => openAssign(user)}><FolderCheck className="h-4 w-4" /></IconButton>}
                         {!isSelf && <IconButton label={`Eliminar a ${user.name}`} tone="danger" disabled={deleteUser.isPending} onClick={() => void askDelete(user)}><Trash2 className="h-4 w-4" /></IconButton>}
                       </div>
                     </div>
@@ -412,6 +484,26 @@ export function UsersPage() {
 }
 
 type UserRow = UsersData['users'][number];
+
+/** Contraseña aleatoria de 14 caracteres con mayúsculas, minúsculas, números y símbolos (sin caracteres ambiguos). */
+function generatePassword(length = 14): string {
+  const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789', '!@#$%*-_?'];
+  const all = sets.join('');
+  const random = (max: number) => {
+    const buffer = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / max) * max;
+    do { crypto.getRandomValues(buffer); } while (buffer[0] >= limit);
+    return buffer[0] % max;
+  };
+  const chars = sets.map((set) => set[random(set.length)]);
+  while (chars.length < length) chars.push(all[random(all.length)]);
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = random(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
 
 function ProjectSummary({ user, compact = false }: { user: UserRow; compact?: boolean }) {
   if (user.role === 'admin') {

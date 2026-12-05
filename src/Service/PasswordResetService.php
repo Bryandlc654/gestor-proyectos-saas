@@ -13,6 +13,8 @@ use Throwable;
 final class PasswordResetService
 {
     public const TTL_MINUTES = 60;
+    /** El enlace para crear la contraseña de una cuenta nueva dura más: la persona puede tardar en verlo. */
+    public const WELCOME_TTL_DAYS = 7;
 
     public function __construct(
         private readonly PDO $db,
@@ -74,6 +76,92 @@ final class PasswordResetService
         } catch (Throwable $e) {
             error_log('password reset: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Correo de bienvenida para una cuenta creada por la administración.
+     * - $createPassword: incluye un enlace (7 días, un solo uso) para que la persona elija su contraseña.
+     * - Si no, avisa de que la cuenta está lista; la contraseña inicial se la da quien la creó (nunca va por correo).
+     * Devuelve si el servidor de correo aceptó el mensaje.
+     */
+    public function sendWelcome(int $userId, string $agencyName, string $roleLabel, bool $createPassword): bool
+    {
+        $stmt = $this->db->prepare('SELECT id, name, email FROM users WHERE id = ?');
+        $stmt->execute([$userId]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$user) {
+            return false;
+        }
+        $base = $this->baseUrl !== '' ? rtrim($this->baseUrl, '/') : '';
+
+        if ($createPassword) {
+            $token = bin2hex(random_bytes(32));
+            $this->db->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$userId]);
+            $this->db->prepare('
+                INSERT INTO password_resets (user_id, token_hash, expires_at)
+                VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ' . self::WELCOME_TTL_DAYS . ' DAY))
+            ')->execute([$userId, hash('sha256', $token)]);
+            $link = $base . '/app/reset-password?token=' . urlencode($token) . '&bienvenida=1';
+            $intro = $agencyName . ' te dio acceso a su espacio de trabajo en ' . $this->appName . ' con el rol de ' . $roleLabel . '.';
+
+            $text = 'Hola ' . $user['name'] . ",
+
+" . $intro . "
+
+"
+                . 'Crea tu contraseña con este enlace (válido ' . self::WELCOME_TTL_DAYS . " días, un solo uso):
+" . $link . "
+
+"
+                . 'Después podrás entrar con tu correo (' . $user['email'] . ') y esa contraseña.';
+            $html = EmailTemplate::render([
+                'eyebrow' => 'Bienvenida',
+                'title' => 'Te dieron acceso a ' . $agencyName,
+                'preheader' => 'Crea tu contraseña para entrar a ' . $agencyName . ' en ' . $this->appName . '.',
+                'paragraphs' => [
+                    'Hola ' . $user['name'] . ',',
+                    $intro,
+                    'Para entrar, elige tu contraseña. Tu usuario es tu correo: ' . $user['email'] . '.',
+                ],
+                'cta_label' => 'Crear mi contraseña',
+                'cta_url' => $link,
+                'note' => 'El enlace caduca en ' . self::WELCOME_TTL_DAYS . ' días y solo se puede usar una vez. Si caduca, usa "¿La olvidaste?" en la página de inicio de sesión.',
+                'app_name' => $this->appName,
+                'app_url' => $this->baseUrl,
+            ]);
+            $subject = 'Crea tu contraseña para entrar a ' . $agencyName;
+        } else {
+            $link = $base . '/app/login';
+            $intro = $agencyName . ' creó tu cuenta en ' . $this->appName . ' con el rol de ' . $roleLabel . '.';
+            $text = 'Hola ' . $user['name'] . ",
+
+" . $intro . "
+
+"
+                . 'Entra en ' . $link . ' con tu correo (' . $user['email'] . ") y la contraseña inicial que te dará quien creó tu cuenta.
+"
+                . 'Por seguridad, la contraseña no se envía por correo. Podrás cambiarla desde tu perfil.';
+            $html = EmailTemplate::render([
+                'eyebrow' => 'Bienvenida',
+                'title' => 'Tu cuenta en ' . $agencyName . ' está lista',
+                'preheader' => $intro,
+                'paragraphs' => [
+                    'Hola ' . $user['name'] . ',',
+                    $intro,
+                    'Entra con tu correo (' . $user['email'] . ') y la contraseña inicial que te dará quien creó tu cuenta. Por seguridad, la contraseña no se envía por correo.',
+                ],
+                'cta_label' => 'Entrar',
+                'cta_url' => $link,
+                'note' => 'Podrás cambiar la contraseña desde tu perfil. Si no la tienes, usa "¿La olvidaste?" en la página de inicio de sesión.',
+                'app_name' => $this->appName,
+                'app_url' => $this->baseUrl,
+            ]);
+            $subject = 'Tu cuenta en ' . $agencyName . ' está lista';
+        }
+
+        $sent = $this->mailer->send((string)$user['email'], $subject, $text, $html);
+        $this->activity->logByUser($userId, null, 'account.welcome_sent', $sent ? 'Se envió el correo de bienvenida' : 'No se pudo enviar el correo de bienvenida');
+        return $sent;
     }
 
     /** @return array{id: int, agency_id: int, name: string, email: string}|null */

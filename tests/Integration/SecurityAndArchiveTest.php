@@ -152,6 +152,36 @@ final class SecurityAndArchiveTest extends DatabaseTestCase
         $this->assertNull($service->findValid($token), 'El enlace no se puede reutilizar');
     }
 
+    public function testWelcomeEmailLetsANewAccountCreateItsPasswordForSevenDays(): void
+    {
+        $userId = $this->user(1, 'cliente', 'temporal.bienvenida@example.test');
+        $log = sys_get_temp_dir() . '/vertice-welcome-' . bin2hex(random_bytes(4)) . '.log';
+        $service = new PasswordResetService(static::$db, new Mailer(false, 'no-reply@test.local', $log), new ActivityRepository(static::$db), 'https://app.test');
+
+        // Sin SMTP el correo se guarda en el log y send() devuelve false: la API lo indica como "no enviado"
+        $this->assertFalse($service->sendWelcome($userId, 'Agencia Demo', 'Cliente', true));
+        $body = (string)file_get_contents($log);
+        $this->assertStringContainsString('https://app.test/app/reset-password?token=', $body);
+        $this->assertStringContainsString('bienvenida=1', $body);
+        $this->assertMatchesRegularExpression('/token=([a-f0-9]{64})/', $body);
+        preg_match('/token=([a-f0-9]{64})/', $body, $match);
+
+        $days = (int)static::$db->query("SELECT TIMESTAMPDIFF(DAY, NOW(), expires_at) FROM password_resets WHERE user_id = {$userId}")->fetchColumn();
+        $this->assertGreaterThanOrEqual(6, $days, 'El enlace de bienvenida dura 7 días');
+        $this->assertNotNull($service->findValid($match[1]));
+        $service->reset($match[1], 'miClaveNueva1', 'miClaveNueva1');
+        $this->assertTrue(password_verify('miClaveNueva1', (string)static::$db->query("SELECT password FROM users WHERE id = {$userId}")->fetchColumn()));
+
+        // Cuenta con contraseña puesta por la administración: aviso sin enlace y sin la contraseña
+        file_put_contents($log, '');
+        $service->sendWelcome($userId, 'Agencia Demo', 'Cliente', false);
+        $body = (string)file_get_contents($log);
+        $this->assertStringContainsString('https://app.test/app/login', $body);
+        $this->assertStringNotContainsString('token=', $body);
+        $this->assertStringNotContainsString('miClaveNueva1', $body);
+        @unlink($log);
+    }
+
     public function testTwoFactorSetupLoginAndRecoveryCode(): void
     {
         $userId = $this->user(1, 'colaborador', 'temporal.2fa@example.test');

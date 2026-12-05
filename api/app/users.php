@@ -29,13 +29,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($action === 'create_user') {
             $name = trim((string)($_POST['name'] ?? ''));
             $email = trim((string)($_POST['email'] ?? ''));
-            $password = (string)($_POST['password'] ?? '');
+            // 'set': la administración escribe o genera la contraseña. 'invite': la persona la crea con un enlace por correo.
+            $passwordMode = (string)($_POST['password_mode'] ?? 'set') === 'invite' ? 'invite' : 'set';
+            $password = $passwordMode === 'invite' ? bin2hex(random_bytes(32)) : (string)($_POST['password'] ?? '');
+            $sendEmail = $passwordMode === 'invite' || (string)($_POST['send_email'] ?? '1') === '1';
             $newRole = (string)($_POST['role'] ?? 'colaborador');
             $projectIds = $agencyProjectIds($_POST['project_ids'] ?? []);
 
             if ($name === '') appJson(['error' => 'El nombre completo es obligatorio'], 422);
             if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) appJson(['error' => 'Ingresa un correo electrónico válido'], 422);
-            if (strlen($password) < 8) appJson(['error' => 'La contraseña debe tener al menos 8 caracteres'], 422);
+            if ($passwordMode === 'set' && strlen($password) < 8) appJson(['error' => 'La contraseña debe tener al menos 8 caracteres'], 422);
             if (!isset($roles[$newRole])) appJson(['error' => 'Nivel de acceso no válido'], 422);
 
             $stmtCheck = getDB()->prepare('SELECT id FROM users WHERE email = ?');
@@ -72,7 +75,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 throw $e;
             }
 
-            appJson(['success' => true, 'id' => $newUserId, 'message' => 'Usuario / Cliente creado exitosamente']);
+            $emailSent = false;
+            if ($sendEmail) {
+                try {
+                    $emailSent = passwordResetService()->sendWelcome($newUserId, (string)currentAgency()['name'], $roles[$newRole]['label'], $passwordMode === 'invite');
+                } catch (Throwable $e) {
+                    error_log('Bienvenida: ' . $e->getMessage());
+                }
+            }
+
+            appJson([
+                'success' => true,
+                'id' => $newUserId,
+                'passwordMode' => $passwordMode,
+                'emailRequested' => $sendEmail,
+                'emailSent' => $emailSent,
+                'message' => 'Usuario / Cliente creado exitosamente',
+            ]);
         }
 
         if ($action === 'assign_projects') {
@@ -170,18 +189,37 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
             $token = invitationRepository()->create($agencyId, $email, $inviteRole, $userId);
             activityRepository()->logByUser($userId, null, 'invitation.created', 'Invitó a ' . $email . ' como ' . $inviteRole);
+            $emailSent = false;
             try {
-                notificationService()->sendInvitation($email, currentAgency()['name'], $inviteRole, $token);
+                $emailSent = notificationService()->sendInvitation($email, currentAgency()['name'], $inviteRole, $token);
             } catch (Throwable $e) {
                 error_log('Invitación: ' . $e->getMessage());
             }
 
             appJson([
                 'success' => true,
+                'emailSent' => $emailSent,
                 'invitePath' => '/app/invite?token=' . $token,
                 'expiresDays' => \App\Repository\InvitationRepository::TTL_DAYS,
                 'message' => 'Invitación creada. Copia el enlace y envíaselo: solo se muestra esta vez.',
             ]);
+        }
+
+        // Enviar (o reenviar) el acceso: correo con un enlace para que la persona cree su contraseña.
+        // Su contraseña actual sigue valiendo hasta que use el enlace.
+        if ($action === 'send_access') {
+            $targetUserId = (int)($_POST['target_user_id'] ?? 0);
+            if ($targetUserId <= 0 || !agencyRepository()->userBelongs($targetUserId, $agencyId)) {
+                appJson(['error' => 'Usuario no encontrado'], 404);
+            }
+            $stmtRole = getDB()->prepare('SELECT role FROM users WHERE id = ?');
+            $stmtRole->execute([$targetUserId]);
+            $targetRole = (string)$stmtRole->fetchColumn();
+            $sent = passwordResetService()->sendWelcome($targetUserId, (string)currentAgency()['name'], $roles[$targetRole]['label'] ?? $targetRole, true);
+            activityRepository()->logByUser($userId, null, 'user.access_sent', 'Envió el acceso por correo a la cuenta #' . $targetUserId);
+            appJson($sent
+                ? ['success' => true, 'emailSent' => true]
+                : ['error' => 'El servidor de correo no aceptó el mensaje. Revisa la configuración SMTP o inténtalo más tarde.', 'emailSent' => false], $sent ? 200 : 502);
         }
 
         if ($action === 'revoke_invitation') {

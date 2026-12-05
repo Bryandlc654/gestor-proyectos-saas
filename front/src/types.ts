@@ -631,6 +631,8 @@ export interface UsersData {
 
 export interface InvitationResult {
   success: boolean;
+  /** Si el servidor de correo aceptó la invitación */
+  emailSent?: boolean;
   invitePath: string;
   expiresDays: number;
   message: string;

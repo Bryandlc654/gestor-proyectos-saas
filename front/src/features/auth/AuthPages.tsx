@@ -285,6 +285,8 @@ export function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const token = params.get('token') ?? '';
+  // Enlace del correo de bienvenida de una cuenta creada por la administración
+  const welcome = params.get('bienvenida') === '1';
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
@@ -302,8 +304,8 @@ export function ResetPasswordPage() {
   };
   return (
     <AuthShell
-      title="Nueva contraseña"
-      subtitle="Elige una contraseña segura de al menos 8 caracteres"
+      title={welcome ? 'Crea tu contraseña' : 'Nueva contraseña'}
+      subtitle={welcome ? 'Tu cuenta ya está creada. Elige una contraseña de al menos 8 caracteres para entrar.' : 'Elige una contraseña segura de al menos 8 caracteres'}
       footer={<p className="text-center text-sm text-slate-500">¿El enlace caducó? <Link to="/forgot-password" className="font-semibold text-slate-900 underline-offset-4 hover:underline">Solicita otro</Link></p>}
     >
       {!token && (
@@ -335,7 +337,7 @@ export function ResetPasswordPage() {
         </div>
         <div className="pt-2">
           <button type="submit" disabled={loading || !token} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-brand-500/25 transition-all active:scale-[0.99] hover:bg-brand-700 disabled:opacity-60">
-            <span>{loading ? 'Guardando...' : 'Guardar contraseña'}</span>
+            <span>{loading ? 'Guardando...' : welcome ? 'Crear contraseña' : 'Guardar contraseña'}</span>
             {!loading && <ArrowRight className="h-4 w-4" />}
           </button>
         </div>
